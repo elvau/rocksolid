@@ -35,8 +35,9 @@ Einträge einmalig als geändert, weil das Addon den Slot anders schreibt. Token
 `data/raids.json` legt fest, welcher Lootmeister (Owner in RCLootCouncil) zu welchem Raid gehört. Der Wochentag spielt
 keine Rolle, Zusatztage im Progress laufen also von allein richtig.
 
-Fällt der Lootmeister aus, erkennt die Seite den Raid an den Spielern: mindestens zwei Gewinner müssen aus einem Raid
-bekannt sein, und doppelt so viele wie aus dem anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
+Fällt der Lootmeister aus, erkennt die Seite den Raid an den Spielern. Jeder hat als Stammraid den, in dem er an
+den meisten Raidtagen Loot bekommen hat; gelegentliches Aushelfen ändert daran nichts. Mindestens zwei Gewinner müssen
+denselben Stammraid haben, und doppelt so viele wie aus dem anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
 Über **Raids zuordnen** unten auf der Seite lässt sich jeder Raidtag von Hand festlegen oder ausblenden, etwa bei
 Raids mit einer fremden Gilde. Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
 

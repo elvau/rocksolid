@@ -88,6 +88,15 @@ test('Vertretung wird über die Spieler erkannt, auch wenn sie selbst etwas gewi
   assert.equal(of['2026-12-17|Ersatz'], 'a:roster');
 });
 
+test('Gelegentliches Aushelfen im anderen Raid ändert den Stammraid nicht', () => {
+  const { of } = raids([...REGULAR,
+    ['2026/12/13', 'LeadA', 'P1'], ['2026/12/13', 'LeadA', 'P2'],
+    ['2026/12/13', 'LeadB', 'P1'], ['2026/12/16', 'LeadB', 'Q1'], ['2026/12/16', 'LeadB', 'P2'],
+    ['2026/12/13', 'LeadA', 'Q1'],
+    ['2026/12/17', 'Ersatz', 'P1'], ['2026/12/17', 'Ersatz', 'P2'], ['2026/12/17', 'Ersatz', 'Q1']]);
+  assert.equal(of['2026-12-17|Ersatz'], 'a:roster');
+});
+
 test('Unklare Vertretung bleibt offen und lässt sich von Hand zuordnen oder ausblenden', () => {
   const list = [...REGULAR, ['2026/12/17', 'Ersatz', 'P1'], ['2026/12/17', 'Ersatz', 'Q1']];
   const key = '2026-12-17|Ersatz';

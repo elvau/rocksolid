@@ -136,7 +136,7 @@ export function raidDay({ date, time }) {
 // vergeben hat. Reihenfolge der Regeln:
 //   1. manuelle Zuordnung aus raids.json ("2026-12-20|Name": "raid-id" oder "ignore")
 //   2. der Lootmeister ist einem Raid fest zugeordnet
-//   3. Vertretung: die Gewinner gehören deutlich überwiegend zu einem Raid
+//   3. Vertretung: die Gewinner haben deutlich überwiegend denselben Stammraid
 //   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid
 // Sonst bleibt die Gruppe offen (raid = '').
 export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
@@ -159,19 +159,33 @@ export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
     groups.get(key).entries.push(entry);
   }
 
-  const roster = new Map(teams.map((team) => [team.id, new Set()]));
+  // Raidtage je Spieler und Raid. Stammraid ist der mit den meisten, bei Gleichstand keiner.
+  // So verwischt gelegentliches Aushelfen im anderen Raid die Zuordnung nicht.
+  const daysIn = new Map(teams.map((team) => [team.id, new Map()]));
   const setRaid = (group, raid, how) => Object.assign(group, { raid, how });
-  const valid = (raid) => raid === 'ignore' || roster.has(raid);
+  const valid = (raid) => raid === 'ignore' || daysIn.has(raid);
   for (const group of groups.values()) {
     if (valid(overrides[group.key])) setRaid(group, overrides[group.key], 'manual');
     else if (teamOf.has(group.lead)) setRaid(group, teamOf.get(group.lead), 'lead');
-    for (const entry of group.entries) roster.get(group.raid)?.add(entry.player);
+    const players = daysIn.get(group.raid);
+    if (!players) continue;
+    for (const { player } of group.entries) {
+      if (!players.has(player)) players.set(player, new Set());
+      players.get(player).add(group.day);
+    }
   }
+
+  const homeRaid = (player) => {
+    const [first, second] = [...daysIn]
+      .map(([id, players]) => [id, players.get(player)?.size ?? 0])
+      .sort((a, b) => b[1] - a[1]);
+    return first && first[1] > (second?.[1] ?? 0) ? first[0] : '';
+  };
 
   for (const group of [...groups.values()].filter((g) => !g.how)) {
     const winners = [...new Set(group.entries.map((entry) => entry.player))];
-    const [best, second] = [...roster]
-      .map(([id, players]) => [id, winners.filter((name) => players.has(name)).length])
+    const [best, second] = teams
+      .map(({ id }) => [id, winners.filter((name) => homeRaid(name) === id).length])
       .sort((a, b) => b[1] - a[1]);
     const sameDay = new Set([...groups.values()]
       .filter((g) => g.day === group.day && (g.how === 'lead' || g.how === 'manual') && g.raid !== 'ignore')

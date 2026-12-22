@@ -101,6 +101,9 @@ export function parse(text) {
   return list;
 }
 
+const when = (entry) => `${entry.date} ${entry.time}`;
+const newestFirst = (a, b) => when(b).localeCompare(when(a)) || b.id.localeCompare(a.id);
+
 // Führt einen Export mit dem Bestand zusammen. Gleiche ID = gleiche Vergabe, der Import gewinnt.
 // Wurde eine Vergabe nachträglich zu Disenchant geändert, verschwindet sie auch aus dem Bestand.
 export function merge(existing, incoming) {
@@ -118,11 +121,7 @@ export function merge(existing, incoming) {
     else if (JSON.stringify(old) !== JSON.stringify(entry)) stats.updated++;
     byId.set(entry.id, entry);
   }
-  const when = (entry) => `${entry.date} ${entry.time}`;
-  const entries = [...byId.values()].sort(
-    (a, b) => when(b).localeCompare(when(a)) || b.id.localeCompare(a.id),
-  );
-  return { entries, stats };
+  return { entries: [...byId.values()].sort(newestFirst), stats };
 }
 
 // Loot nach Mitternacht gehört noch zum Raid des Vorabends (Grenze 6 Uhr).
@@ -132,13 +131,29 @@ export function raidDay({ date, time }) {
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
+// Legt die Korrekturen des Loot Council über die Daten aus dem Addon. Sie liegen getrennt in
+// edits.json, damit der nächste Sync sie nicht überschreibt:
+//   added:  { id: Vergabe }   von Hand nachgetragen
+//   awards: { id: { player, class, response, slot, raid, hidden, by, at } }   nur geänderte Felder
+export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidden = false } = {}) {
+  return [...entries, ...Object.values(added)]
+    .map((entry) => {
+      const { raid, hidden, by, at, ...fields } = awards[entry.id] ?? {};
+      const manual = Object.hasOwn(added, entry.id);
+      const edited = Object.hasOwn(awards, entry.id);
+      return { ...entry, ...fields, ...(raid && { fixedRaid: raid }), hidden: Boolean(hidden), manual, edited };
+    })
+    .filter((entry) => keepHidden || !(entry.hidden || kindOf(entry) === null))
+    .sort(newestFirst);
+}
+
 // Ordnet jede Vergabe einem Raid zu. Eine Gruppe ist alles, was ein Lootmeister an einem Raidtag
 // vergeben hat. Reihenfolge der Regeln:
 //   1. manuelle Zuordnung aus raids.json ("2026-12-20|Name": "raid-id" oder "ignore")
 //   2. der Lootmeister ist einem Raid fest zugeordnet
 //   3. Vertretung: die Gewinner haben deutlich überwiegend denselben Stammraid
 //   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid
-// Sonst bleibt die Gruppe offen (raid = '').
+// Sonst bleibt die Gruppe offen (raid = ''). Eine Korrektur an der einzelnen Vergabe geht immer vor.
 export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
   const teamOf = new Map(teams.flatMap((team) => team.owners.map((owner) => [owner, team.id])));
 
@@ -149,8 +164,10 @@ export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
     if (entry.owner && entry.owner !== entry.player) leads.add(`${raidDay(entry)}|${entry.owner}`);
   }
 
+  const isFixed = (entry) => teams.some((team) => team.id === entry.fixedRaid);
   const groups = new Map();
   for (const entry of entries) {
+    if (isFixed(entry)) continue;
     const day = raidDay(entry);
     const known = teamOf.has(entry.owner) || leads.has(`${day}|${entry.owner}`);
     const lead = known ? entry.owner : '*';
@@ -162,17 +179,19 @@ export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
   // Raidtage je Spieler und Raid. Stammraid ist der mit den meisten, bei Gleichstand keiner.
   // So verwischt gelegentliches Aushelfen im anderen Raid die Zuordnung nicht.
   const daysIn = new Map(teams.map((team) => [team.id, new Map()]));
+  const countDay = (id, entry) => {
+    const players = daysIn.get(id);
+    if (!players) return;
+    if (!players.has(entry.player)) players.set(entry.player, new Set());
+    players.get(entry.player).add(raidDay(entry));
+  };
+  for (const entry of entries.filter(isFixed)) countDay(entry.fixedRaid, entry);
   const setRaid = (group, raid, how) => Object.assign(group, { raid, how });
   const valid = (raid) => raid === 'ignore' || daysIn.has(raid);
   for (const group of groups.values()) {
     if (valid(overrides[group.key])) setRaid(group, overrides[group.key], 'manual');
     else if (teamOf.has(group.lead)) setRaid(group, teamOf.get(group.lead), 'lead');
-    const players = daysIn.get(group.raid);
-    if (!players) continue;
-    for (const { player } of group.entries) {
-      if (!players.has(player)) players.set(player, new Set());
-      players.get(player).add(group.day);
-    }
+    for (const entry of group.entries) countDay(group.raid, entry);
   }
 
   const homeRaid = (player) => {
@@ -197,7 +216,10 @@ export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
   const raidOf = new Map([...groups.values()].flatMap((group) => group.entries.map((entry) => [entry.id, group])));
   return {
     entries: entries
-      .map((entry) => ({ ...entry, raid: raidOf.get(entry.id).raid }))
+      .map((entry) => ({
+        ...entry,
+        raid: isFixed(entry) ? entry.fixedRaid : raidOf.get(entry.id).raid,
+      }))
       .filter((entry) => entry.raid !== 'ignore'),
     groups: [...groups.values()].sort((a, b) => b.key.localeCompare(a.key)),
   };

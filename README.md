@@ -38,18 +38,55 @@ keine Rolle, Zusatztage im Progress laufen also von allein richtig.
 Fällt der Lootmeister aus, erkennt die Seite den Raid an den Spielern. Jeder hat als Stammraid den, in dem er an
 den meisten Raidtagen Loot bekommen hat; gelegentliches Aushelfen ändert daran nichts. Mindestens zwei Gewinner müssen
 denselben Stammraid haben, und doppelt so viele wie aus dem anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
-Über **Raids zuordnen** unten auf der Seite lässt sich jeder Raidtag von Hand festlegen oder ausblenden, etwa bei
-Raids mit einer fremden Gilde. Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
+Im LC-Bereich lässt sich jeder Raidtag von Hand festlegen oder ausblenden, etwa bei Raids mit einer fremden Gilde.
+Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
 
-## Loot von Hand importieren
+## LC-Bereich
 
-1. Im Spiel `/rc history` öffnen, Exportformat **JSON** wählen, alles kopieren.
-2. Auf der Seite unten rechts **Loot importieren**, einfügen, **Einlesen**.
-3. **Daten kopieren**, dann auf GitHub den kompletten Inhalt von `data/loot.json` ersetzen und committen.
+Unter `/admin.html` passt das Loot Council alles an: Spieler, Antwort, Slot und Raid einer Vergabe ändern, Vergaben
+ausblenden oder nachtragen, Raids und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
+sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 
-Der Import ergänzt den Bestand anhand der Vergabe-ID. Doppelte Einträge entstehen nicht, und ältere Raids
-bleiben erhalten, auch wenn die Historie im Addon gelöscht wurde. Im Addon gelöschte Vergaben verschwinden
-nur mit der Option „Bisherige Daten ersetzen“.
+Hinein kommt, wer auf dem Gilden-Discord die LC-Rolle hat. Rolle entziehen sperrt den Zugang nach etwa einer Minute.
+Korrekturen liegen in `data/edits.json`, getrennt vom Addon-Bestand. Der Sync überschreibt sie nicht, und das Original
+lässt sich jederzeit wiederherstellen. Wer was geändert hat, steht mit Discord-Namen im Commit und in `edits.json`.
+**Beides ist öffentlich**, ebenso der Inhalt ausgeblendeter Vergaben.
+
+### Einrichten (einmalig)
+
+GitHub Pages kann keine Anmeldung. Der LC-Bereich läuft deshalb bei Cloudflare Pages (kostenlos), aus demselben Repo.
+Die Lootseite gibt es dort ebenfalls, die Adresse bei GitHub bleibt gültig.
+
+1. **Cloudflare-Projekt:** [dash.cloudflare.com](https://dash.cloudflare.com) → *Workers & Pages* → *Create* → *Pages* →
+   *Connect to Git* → `rocksolid`. Branch `main`, *Framework preset* **None**, *Build command* leer, *Build output
+   directory* `/`. Wichtig ist **Pages**, nicht Worker. Ergebnis ist eine Adresse wie `https://<projekt>.pages.dev`.
+2. **Discord-App:** [discord.com/developers/applications](https://discord.com/developers/applications) →
+   *New Application*. Unter *OAuth2* die *Client ID* und das *Client Secret* holen und als Redirect
+   `https://<projekt>.pages.dev/api/callback` eintragen. Ein Bot ist nicht nötig.
+3. **IDs:** In Discord *Einstellungen → Erweitert → Entwicklermodus* einschalten. Rechtsklick auf den Server →
+   *Server-ID kopieren*. Servereinstellungen → Rollen → Rechtsklick auf die LC-Rolle → *Rollen-ID kopieren*.
+4. **GitHub-Token:** wie beim Sync (nur `rocksolid`, nur *Contents: Read and write*), aber ein eigener. Läuft er ab,
+   schlägt das Speichern fehl und er muss ersetzt werden.
+5. **Einstellungen:** im Cloudflare-Projekt *Settings → Variables and Secrets*, Umgebung **Production**, alle als *Secret*:
+
+   | Name | Wert |
+   |---|---|
+   | `DISCORD_CLIENT_ID` | Client ID der Discord-App |
+   | `DISCORD_CLIENT_SECRET` | Client Secret der Discord-App |
+   | `DISCORD_GUILD_ID` | Server-ID |
+   | `DISCORD_ROLE_ID` | Rollen-ID, mehrere mit Komma |
+   | `SESSION_SECRET` | langer Zufallstext, z. B. aus einem Passwortmanager (mindestens 40 Zeichen) |
+   | `GITHUB_TOKEN` | Token aus Schritt 4 |
+
+6. *Deployments* → beim letzten Eintrag *Retry deployment*. Erst danach gelten die Einstellungen.
+
+Fehlt etwas, nennt `/admin.html` den Namen der fehlenden Einstellung. Alle Sitzungen sofort beenden: `SESSION_SECRET` ändern.
+
+### Loot von Hand importieren
+
+Nur nötig, wenn der Sync nicht läuft: im Spiel `/rc history` öffnen, Exportformat **JSON** wählen, alles kopieren und
+im LC-Bereich unter **Import** einfügen. Der Import ergänzt den Bestand anhand der Vergabe-ID. Doppelte Einträge
+entstehen nicht, und ältere Raids bleiben erhalten, auch wenn die Historie im Addon gelöscht wurde.
 
 ## Was wie zählt
 
@@ -76,3 +113,5 @@ python3 -m http.server
 ```bash
 npm test
 ```
+
+`functions/api/[[path]].js` ist der Server des LC-Bereichs, `council.js` prüft Änderungen im Browser und auf dem Server.

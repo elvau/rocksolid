@@ -43,7 +43,7 @@ Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
 
 ## LC-Bereich
 
-Unter `/admin.html` passt das Loot Council alles an: Spieler, Antwort, Slot und Raid einer Vergabe ändern, Vergaben
+Unter <https://rocksolid-byd.pages.dev/admin.html> passt das Loot Council alles an: Spieler, Antwort, Slot und Raid einer Vergabe ändern, Vergaben
 ausblenden oder nachtragen, Raids und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
 sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 
@@ -57,9 +57,11 @@ lässt sich jederzeit wiederherstellen. Wer was geändert hat, steht mit Discord
 GitHub Pages kann keine Anmeldung. Der LC-Bereich läuft deshalb bei Cloudflare Pages (kostenlos), aus demselben Repo.
 Die Lootseite gibt es dort ebenfalls, die Adresse bei GitHub bleibt gültig.
 
-1. **Cloudflare-Projekt:** [dash.cloudflare.com](https://dash.cloudflare.com) → *Workers & Pages* → *Create* → *Pages* →
-   *Connect to Git* → `rocksolid`. Branch `main`, *Framework preset* **None**, *Build command* leer, *Build output
-   directory* `/`. Wichtig ist **Pages**, nicht Worker. Ergebnis ist eine Adresse wie `https://<projekt>.pages.dev`.
+1. **Cloudflare-Projekt:** [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) →
+   *Create application* → ganz unten *Continue to Pages* (oder *Get started*) → *Import an existing Git repository* →
+   `rocksolid` → *Begin setup*. Branch `main`, *Build command* `exit 0`, *Build output directory* `/`. Wichtig ist
+   **Pages**, nicht Worker. Ergebnis ist eine Adresse wie `https://<projekt>.pages.dev`. Ändert sie sich, muss sie
+   in `index.html` und `admin.js` angepasst werden.
 2. **Discord-App:** [discord.com/developers/applications](https://discord.com/developers/applications) →
    *New Application*. Unter *OAuth2* die *Client ID* und das *Client Secret* holen und als Redirect
    `https://<projekt>.pages.dev/api/callback` eintragen. Ein Bot ist nicht nötig.

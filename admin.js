@@ -2,6 +2,7 @@ import { CLASSES as CLASS_KEYS, RESPONSES, applyOps } from './council.js';
 import { SLOTS, applyEdits, assignRaids, kindOf, parse, raidDay } from './loot.js';
 import { $, classColor, className, day, fillSelect, h, itemLink, pip, plural } from './ui.js';
 
+const LC_SITE = 'https://rocksolid-byd.pages.dev'; // nur hier läuft der Server
 const PAGE = 60;
 const DRAFT = 'lc-entwurf';
 const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'einziger Raid an dem Tag', manual: 'vom LC festgelegt' };
@@ -237,7 +238,7 @@ async function api(path, body) {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   const isJson = response.headers.get('content-type')?.includes('json');
-  if (!isJson) throw Object.assign(new Error('Diese Adresse hat keinen LC-Server. Bitte die LC-Adresse der Gilde verwenden.'), { status: 0 });
+  if (!isJson) throw Object.assign(new Error('Diese Adresse hat keinen LC-Server. Der LC-Bereich liegt unter ' + LC_SITE + '/admin.html'), { status: 0 });
   const data = await response.json();
   if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
   return data;
@@ -310,6 +311,7 @@ const REASONS = {
   '#keine-rolle': 'Dein Discord-Konto hat die LC-Rolle nicht. Lass sie dir auf dem Gilden-Discord geben und melde dich neu an.',
   '#abgebrochen': 'Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.',
 };
+if (location.hostname.endsWith('.github.io')) location.replace(`${LC_SITE}/admin.html`);
 try {
   setBase(await api('data'));
   ops = loadDraft();

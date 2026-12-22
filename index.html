@@ -32,10 +32,12 @@
 </header>
 
 <main class="wrap">
+  <nav id="raids" aria-label="Raid"></nav>
   <form id="filters" role="search">
     <label>Raidtag <select id="f-day"><option value="">Alle</option></select></label>
-    <label>Raid <select id="f-instance"><option value="">Alle</option></select></label>
+    <label>Instanz <select id="f-instance"><option value="">Alle</option></select></label>
     <label>Klasse <select id="f-class"><option value="">Alle</option></select></label>
+    <label>Slot <select id="f-slot"><option value="">Alle</option></select></label>
     <label class="grow">Suche <input id="f-text" type="search" placeholder="Spieler oder Item" autocomplete="off"></label>
     <button type="reset">Zurücksetzen</button>
   </form>
@@ -57,8 +59,9 @@
 </main>
 
 <footer><div class="wrap">
-  <p>Quelle: RCLootCouncil. Disenchant, Vendor und Bank sind entfernt.</p>
-  <button id="open-import" type="button">Loot importieren</button>
+  <p>Quelle: RCLootCouncil. Disenchant, Vendor und Bank sind entfernt. Item-Tooltips von <a href="https://www.wowhead.com/forever">Wowhead</a>.</p>
+  <div class="row"><button id="open-assign" type="button">Raids zuordnen</button>
+  <button id="open-import" type="button">Loot importieren</button></div>
 </div></footer>
 
 <dialog id="import" aria-labelledby="h-import">
@@ -79,8 +82,21 @@
     <a href="https://github.com/elvau/rocksolid/edit/main/data/loot.json" target="_blank" rel="noopener">Datei auf GitHub bearbeiten</a></div>
   </div>
 </dialog>
+<dialog id="assign" aria-labelledby="h-assign">
+  <h2 id="h-assign">Raids zuordnen</h2>
+  <p>Normalerweise entscheidet der Lootmeister, bei einer Vertretung die Spieler. Hier lässt sich das pro Raidtag ändern.</p>
+  <ul id="assign-list"></ul>
+  <div id="assign-publish" hidden>
+    <p><b>Noch nicht für alle sichtbar.</b> Zuordnung kopieren, auf GitHub den kompletten Inhalt von <code>data/raids.json</code> damit ersetzen und committen.</p>
+    <div class="row"><button type="button" class="primary" id="copy-raids">Zuordnung kopieren</button>
+    <a href="https://github.com/elvau/rocksolid/edit/main/data/raids.json" target="_blank" rel="noopener">Datei auf GitHub bearbeiten</a></div>
+  </div>
+  <div class="row"><button type="button" id="assign-close">Schließen</button></div>
+</dialog>
 <div id="tip" hidden></div>
 <noscript><p class="wrap">Diese Seite braucht JavaScript.</p></noscript>
+<script>window.whTooltips = { colorLinks: true, iconizeLinks: true, renameLinks: false };</script>
+<script async src="https://wow.zamimg.com/js/tooltips.js" onload="window.$WowheadPower?.refreshLinks?.()"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

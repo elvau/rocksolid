@@ -1,0 +1,7 @@
+{
+  "teams": [
+    { "id": "mi-so", "name": "Mi + So", "owners": ["Micky Kitty"] },
+    { "id": "do-so", "name": "Do + So", "owners": ["Lilly Eiko"] }
+  ],
+  "overrides": {}
+}

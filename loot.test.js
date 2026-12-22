@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byPlayer, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
+import { assignRaids, byPlayer, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
 
 const award = (over) => ({
   id: '1-1', player: 'A', class: 'MAGE', date: '2026/12/20', time: '21:00:00', itemID: 1,
@@ -54,4 +54,49 @@ test('Offspec zählt nicht für Summe, letzten Loot und Reihenfolge', () => {
 test('Loot nach Mitternacht zählt zum Vorabend', () => {
   assert.equal(raidDay({ date: '2027-01-01', time: '00:15' }), '2026-12-31');
   assert.equal(raidDay({ date: '2026-12-20', time: '23:50' }), '2026-12-20');
+});
+
+test('Slots: Export, Addon-Kürzel, Setteile und bereits gespeicherte Werte', () => {
+  const slot = (over) => merge([], [award(over)]).entries[0].slot;
+  assert.equal(slot({ equipLoc: 'Waist' }), 'Taille');
+  assert.equal(slot({ equipLoc: undefined, slot: 'INVTYPE_ROBE' }), 'Brust');
+  assert.equal(slot({ equipLoc: '', itemID: 279042 }), 'Füße');
+  assert.equal(slot({ slot: 'Schulter' }), 'Schulter');
+  assert.equal(slot({ equipLoc: '', subType: 'Quest' }), 'Quest');
+  assert.equal(slot({ equipLoc: '' }), 'Sonstiges');
+});
+
+const CONFIG = { teams: [{ id: 'a', name: 'A', owners: ['LeadA'] }, { id: 'b', name: 'B', owners: ['LeadB'] }] };
+const raids = (list, config = CONFIG) => {
+  const { entries } = merge([], list.map(([date, owner, player], i) => award({ id: `${i}`, date, owner, player })));
+  const { groups, entries: kept } = assignRaids(entries, config);
+  return { kept, of: Object.fromEntries(groups.map((g) => [g.key, `${g.raid}:${g.how}`])) };
+};
+const REGULAR = [
+  ['2026/12/10', 'LeadA', 'P1'], ['2026/12/10', 'LeadA', 'P2'], ['2026/12/10', 'LeadA', 'P3'],
+  ['2026/12/10', 'LeadB', 'Q1'], ['2026/12/10', 'LeadB', 'Q2'],
+];
+
+test('Zwei Raids am selben Tag werden über den Lootmeister getrennt', () => {
+  assert.deepEqual(raids(REGULAR).of, { '2026-12-10|LeadA': 'a:lead', '2026-12-10|LeadB': 'b:lead' });
+});
+
+test('Vertretung wird über die Spieler erkannt, auch wenn sie selbst etwas gewinnt', () => {
+  const { of } = raids([...REGULAR,
+    ['2026/12/17', 'Ersatz', 'P1'], ['2026/12/17', 'Ersatz', 'P2'], ['2026/12/17', 'Ersatz', 'Ersatz'],
+    ['2026/12/17', 'LeadB', 'Q1']]);
+  assert.equal(of['2026-12-17|Ersatz'], 'a:roster');
+});
+
+test('Unklare Vertretung bleibt offen und lässt sich von Hand zuordnen oder ausblenden', () => {
+  const list = [...REGULAR, ['2026/12/17', 'Ersatz', 'P1'], ['2026/12/17', 'Ersatz', 'Q1']];
+  const key = '2026-12-17|Ersatz';
+  assert.equal(raids(list).of[key], ':');
+  assert.equal(raids(list, { ...CONFIG, overrides: { [key]: 'b' } }).of[key], 'b:manual');
+  assert.equal(raids(list, { ...CONFIG, overrides: { [key]: 'ignore' } }).kept.length, 5);
+});
+
+test('Persönlicher Loot ohne Lootmeister folgt dem einzigen Raid des Tages', () => {
+  const { of } = raids([['2026/12/13', 'LeadA', 'P9'], ['2026/12/13', 'X', 'X'], ['2026/12/13', 'Y', 'Y']]);
+  assert.equal(of['2026-12-13|*'], 'a:only');
 });

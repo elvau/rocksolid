@@ -15,6 +15,53 @@ const JUNK = /disenchant|entzauber|vendor|händler|verkauf|bank\b|^(auto)?\s?pas
 
 export const COUNTED = ['bis', 'major', 'minor'];
 
+// Anzeigename: alle Schreibweisen aus Export (englischer Client) und Sync-Addon (INVTYPE_*).
+const SLOT_NAMES = {
+  Kopf: ['Head', 'INVTYPE_HEAD'],
+  Hals: ['Neck', 'INVTYPE_NECK'],
+  Schulter: ['Shoulder', 'INVTYPE_SHOULDER'],
+  Rücken: ['Back', 'INVTYPE_CLOAK'],
+  Brust: ['Chest', 'INVTYPE_CHEST', 'INVTYPE_ROBE'],
+  Handgelenk: ['Wrist', 'INVTYPE_WRIST'],
+  Hände: ['Hands', 'INVTYPE_HAND'],
+  Taille: ['Waist', 'INVTYPE_WAIST'],
+  Beine: ['Legs', 'INVTYPE_LEGS'],
+  Füße: ['Feet', 'INVTYPE_FEET'],
+  Finger: ['INVTYPE_FINGER'],
+  Schmuck: ['Trinket', 'INVTYPE_TRINKET'],
+  Waffenhand: ['Main Hand', 'INVTYPE_WEAPONMAINHAND'],
+  Einhand: ['One-Hand', 'INVTYPE_WEAPON'],
+  Zweihand: ['Two-Hand', 'INVTYPE_2HWEAPON'],
+  Schildhand: ['Off Hand', 'INVTYPE_WEAPONOFFHAND', 'INVTYPE_SHIELD'],
+  Nebenhand: ['Held In Off-hand', 'INVTYPE_HOLDABLE'],
+  Distanz: ['Ranged', 'INVTYPE_RANGED', 'INVTYPE_RANGEDRIGHT', 'INVTYPE_THROWN'],
+  Relikt: ['Relic', 'INVTYPE_RELIC'],
+  Tasche: ['Bag', 'INVTYPE_BAG'],
+  Quest: [],
+  Sonstiges: [],
+};
+export const SLOTS = Object.keys(SLOT_NAMES);
+const SLOT_BY_RAW = new Map(SLOTS.flatMap((slot) => [slot, ...SLOT_NAMES[slot]].map((raw) => [raw, slot])));
+
+// Setteile haben im Spiel keinen Slot. Liste aus RCLootCouncil (Utils/tokenData.lua, Abschnitt Forever).
+const TOKEN_SLOTS = {
+  Brust: [279024, 279025, 279026],
+  Schulter: [279028, 279029, 279030],
+  Kopf: [279031, 279032, 279033],
+  Hände: [279034, 279035, 279036],
+  Beine: [279037, 279038, 279039],
+  Füße: [279040, 279041, 279042],
+};
+const SLOT_BY_TOKEN = new Map(Object.entries(TOKEN_SLOTS).flatMap(([slot, ids]) => ids.map((id) => [id, slot])));
+const QUEST_ITEMS = new Set([18422, 18423]); // Kopf von Onyxia
+
+function slotOf(raw) {
+  const id = Number(raw.itemID);
+  if (SLOT_BY_TOKEN.has(id)) return SLOT_BY_TOKEN.get(id);
+  if (QUEST_ITEMS.has(id) || raw.subType === 'Quest') return 'Quest';
+  return SLOT_BY_RAW.get(raw.slot ?? raw.equipLoc) ?? 'Sonstiges';
+}
+
 export function kindOf(entry) {
   const response = String(entry.response ?? '');
   if (String(entry.isAwardReason) === 'true' || JUNK.test(response)) return null;
@@ -38,8 +85,8 @@ function clean(raw) {
     response: String(raw.response ?? ''),
     instance: String(raw.instance ?? '').replace(/-(\d+) Player$/, ' ($1)'),
     boss: String(raw.boss ?? ''),
-    slot: String(raw.slot ?? raw.equipLoc ?? ''),
-    type: String(raw.type ?? raw.subType ?? ''),
+    slot: slotOf(raw),
+    owner: String(raw.owner ?? ''),
   };
 }
 
@@ -83,6 +130,63 @@ export function raidDay({ date, time }) {
   if (!time || Number(time.slice(0, 2)) >= 6) return date;
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}
+
+// Ordnet jede Vergabe einem Raid zu. Eine Gruppe ist alles, was ein Lootmeister an einem Raidtag
+// vergeben hat. Reihenfolge der Regeln:
+//   1. manuelle Zuordnung aus raids.json ("2026-12-20|Name": "raid-id" oder "ignore")
+//   2. der Lootmeister ist einem Raid fest zugeordnet
+//   3. Vertretung: die Gewinner gehören deutlich überwiegend zu einem Raid
+//   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid
+// Sonst bleibt die Gruppe offen (raid = '').
+export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
+  const teamOf = new Map(teams.flatMap((team) => team.owners.map((owner) => [owner, team.id])));
+
+  // Bei persönlichem Loot steht der Gewinner selbst als Owner drin. Lootmeister ist nur,
+  // wer an dem Tag auch Items an andere vergeben hat.
+  const leads = new Set();
+  for (const entry of entries) {
+    if (entry.owner && entry.owner !== entry.player) leads.add(`${raidDay(entry)}|${entry.owner}`);
+  }
+
+  const groups = new Map();
+  for (const entry of entries) {
+    const day = raidDay(entry);
+    const known = teamOf.has(entry.owner) || leads.has(`${day}|${entry.owner}`);
+    const lead = known ? entry.owner : '*';
+    const key = `${day}|${lead}`;
+    if (!groups.has(key)) groups.set(key, { key, day, lead, entries: [], raid: '', how: '' });
+    groups.get(key).entries.push(entry);
+  }
+
+  const roster = new Map(teams.map((team) => [team.id, new Set()]));
+  const setRaid = (group, raid, how) => Object.assign(group, { raid, how });
+  const valid = (raid) => raid === 'ignore' || roster.has(raid);
+  for (const group of groups.values()) {
+    if (valid(overrides[group.key])) setRaid(group, overrides[group.key], 'manual');
+    else if (teamOf.has(group.lead)) setRaid(group, teamOf.get(group.lead), 'lead');
+    for (const entry of group.entries) roster.get(group.raid)?.add(entry.player);
+  }
+
+  for (const group of [...groups.values()].filter((g) => !g.how)) {
+    const winners = [...new Set(group.entries.map((entry) => entry.player))];
+    const [best, second] = [...roster]
+      .map(([id, players]) => [id, winners.filter((name) => players.has(name)).length])
+      .sort((a, b) => b[1] - a[1]);
+    const sameDay = new Set([...groups.values()]
+      .filter((g) => g.day === group.day && (g.how === 'lead' || g.how === 'manual') && g.raid !== 'ignore')
+      .map((g) => g.raid));
+    if (best && best[1] >= 2 && best[1] >= 2 * (second?.[1] ?? 0)) setRaid(group, best[0], 'roster');
+    else if (group.lead === '*' && sameDay.size === 1) setRaid(group, [...sameDay][0], 'only');
+  }
+
+  const raidOf = new Map([...groups.values()].flatMap((group) => group.entries.map((entry) => [entry.id, group])));
+  return {
+    entries: entries
+      .map((entry) => ({ ...entry, raid: raidOf.get(entry.id).raid }))
+      .filter((entry) => entry.raid !== 'ignore'),
+    groups: [...groups.values()].sort((a, b) => b.key.localeCompare(a.key)),
+  };
 }
 
 export function byPlayer(entries) {

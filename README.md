@@ -7,7 +7,40 @@ Lootübersicht der WoW-Forever-Gilde Rocksolid. Statische Seite ohne Build-Schri
 GitHub: *Settings → Pages → Deploy from a branch → `main` / `(root)`*. Die Seite liegt danach unter
 <https://elvau.github.io/rocksolid/>.
 
-## Loot aktualisieren
+## Automatischer Sync aus WoW
+
+WoW-Addons dürfen nicht ins Internet. Deshalb arbeiten zwei Teile zusammen: Das Addon `RocksolidLoot` schreibt die
+RCLootCouncil-Historie in eine Datei, `Loot-Sync` lädt neue Einträge daraus auf GitHub. Es genügt, wenn eine Person
+im Council das laufen hat. Mehrere gleichzeitig stören sich nicht.
+
+**Einrichten (einmalig, Windows)**
+
+1. Dieses Repo herunterladen: *Code → Download ZIP*, entpacken.
+2. Den Ordner `sync/RocksolidLoot` nach `World of Warcraft/<Forever-Ordner>/Interface/AddOns/` kopieren, neben `RCLootCouncil`.
+3. Auf GitHub einen Token erstellen: *Settings → Developer settings → Fine-grained tokens → Generate new token*.
+   *Only select repositories*: `rocksolid`. *Permissions → Contents*: **Read and write**. Sonst nichts.
+4. Einloggen, `/rsloot` eingeben.
+5. `sync/Loot-Sync.cmd` starten und den Token einfügen. Windows speichert ihn verschlüsselt für dein Benutzerkonto.
+
+**Nach jedem Raid**
+
+`Loot-Sync.cmd` offen haben und `/rsloot` eingeben. Das lädt die Oberfläche neu, denn WoW schreibt die Datei nur bei
+`/reload`, Logout und Spielende. Ausloggen reicht also auch. Ein bis zwei Minuten später ist der Loot online.
+
+Es kommen nur neue und geänderte Einträge dazu, Bestand wird nicht gelöscht. Der erste Lauf meldet die vorhandenen
+Einträge einmalig als geändert, weil das Addon den Slot anders schreibt. Token ersetzen: `Loot-Sync.cmd -NewToken`.
+
+## Zwei Raids
+
+`data/raids.json` legt fest, welcher Lootmeister (Owner in RCLootCouncil) zu welchem Raid gehört. Der Wochentag spielt
+keine Rolle, Zusatztage im Progress laufen also von allein richtig.
+
+Fällt der Lootmeister aus, erkennt die Seite den Raid an den Spielern: mindestens zwei Gewinner müssen aus einem Raid
+bekannt sein, und doppelt so viele wie aus dem anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
+Über **Raids zuordnen** unten auf der Seite lässt sich jeder Raidtag von Hand festlegen oder ausblenden, etwa bei
+Raids mit einer fremden Gilde. Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
+
+## Loot von Hand importieren
 
 1. Im Spiel `/rc history` öffnen, Exportformat **JSON** wählen, alles kopieren.
 2. Auf der Seite unten rechts **Loot importieren**, einfügen, **Einlesen**.
@@ -30,7 +63,7 @@ nur mit der Option „Bisherige Daten ersetzen“.
 
 Die Zuordnung steht oben in `loot.js`. Loot bis 6 Uhr morgens zählt zum Raid des Vorabends.
 
-Notizen, Votes, Looter und ersetzte Ausrüstung aus dem Export werden beim Import nicht übernommen, weil
+Notizen, Votes und ersetzte Ausrüstung aus dem Export werden nicht übernommen, weil
 `data/loot.json` öffentlich ist.
 
 ## Entwickeln

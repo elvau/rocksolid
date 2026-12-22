@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rocksolid LC-Bereich</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <h1>LC-Bereich</h1>
+  <span id="me"></span>
+  <a class="button" href="./">Zur Lootseite</a>
+  <button id="logout" type="button" hidden>Abmelden</button>
+</div></header>
+
+<main class="wrap">
+  <div id="gate"><p id="gate-text" role="status">Wird geladen …</p><a id="login" class="button primary" href="api/login" hidden>Mit Discord anmelden</a></div>
+
+  <div id="app" hidden>
+    <nav id="tabs" class="switch" aria-label="Bereich">
+      <a href="#vergaben">Vergaben</a><a href="#raids">Raids</a><a href="#import">Import</a>
+    </nav>
+
+    <section id="tab-vergaben" aria-label="Vergaben">
+      <form id="filters" role="search">
+        <label>Raid <select id="f-raid"></select></label>
+        <label>Raidtag <select id="f-day"></select></label>
+        <label>Zeigen <select id="f-state">
+          <option value="">Alle</option><option value="other">Ohne klare Antwort</option>
+          <option value="edited">Vom LC angepasst</option><option value="hidden">Ausgeblendet</option>
+        </select></label>
+        <label class="grow">Suche <input id="f-text" type="search" placeholder="Spieler, Item oder Boss" autocomplete="off"></label>
+        <button id="new" type="button">Vergabe nachtragen</button>
+      </form>
+      <p id="count" class="note"></p>
+      <ul id="awards"></ul>
+      <button id="more" type="button" hidden>Mehr anzeigen</button>
+    </section>
+
+    <section id="tab-raids" aria-label="Raids" hidden>
+      <h2>Unsere Raids</h2>
+      <p class="note">Loot eines fest zugeordneten Lootmeisters landet immer in seinem Raid. Mehrere mit Komma trennen.</p>
+      <form id="teams-form"><ul id="teams"></ul>
+        <p id="teams-msg" class="bad" role="status"></p>
+        <div class="row"><button class="primary">Raids übernehmen</button><button id="add-team" type="button">Raid hinzufügen</button></div>
+      </form>
+      <h2>Raidtage zuordnen</h2>
+      <p class="note">Bei einer Vertretung entscheiden die Spieler. Wenn das nicht passt, hier festlegen.</p>
+      <ul id="groups"></ul>
+    </section>
+
+    <section id="tab-import" aria-label="Import" hidden>
+      <h2>Export aus dem Addon importieren</h2>
+      <p class="note">Nur nötig, wenn Loot-Sync nicht läuft. Im Spiel <code>/rc history</code> öffnen, Format <b>JSON</b> wählen, alles kopieren und hier einfügen. Doppelte Einträge entstehen nicht.</p>
+      <form id="import-form">
+        <label for="import-text">Export</label>
+        <textarea id="import-text" rows="8" spellcheck="false"></textarea>
+        <label for="import-file">oder als Datei</label>
+        <input id="import-file" type="file" accept=".json,.txt">
+        <p id="import-msg" role="status"></p>
+        <button class="primary">Einlesen</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<div id="pending" hidden><div class="wrap">
+  <p id="pending-text" role="status"></p>
+  <button id="undo" type="button">Letzte zurücknehmen</button>
+  <button id="save" type="button" class="primary">Speichern</button>
+</div></div>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title"></h2>
+    <p id="edit-info" class="note"></p>
+    <div id="manual-fields" class="fields">
+      <label class="wide">Item <input id="e-item" maxlength="80"></label>
+      <label>Item-ID (Wowhead) <input id="e-itemID" inputmode="numeric" pattern="[0-9]*"></label>
+      <label>Raidtag <input id="e-date" type="date"></label>
+      <label>Boss <input id="e-boss" maxlength="80" list="bosses"></label>
+      <label>Instanz <input id="e-instance" maxlength="80" list="instances"></label>
+    </div>
+    <div class="fields">
+      <label>Spieler <input id="e-player" maxlength="60" list="player-names" autocomplete="off" required></label>
+      <label>Klasse <select id="e-class"></select></label>
+      <label>Antwort <select id="e-response"></select></label>
+      <label>Slot <select id="e-slot"></select></label>
+      <label>Raid <select id="e-raid"></select></label>
+    </div>
+    <label class="check" id="hidden-row"><input id="e-hidden" type="checkbox"> Auf der Lootseite ausblenden</label>
+    <p id="edit-msg" class="bad" role="status"></p>
+    <div class="row"><button class="primary">Übernehmen</button><button type="button" id="edit-reset">Original wiederherstellen</button>
+      <button type="button" id="edit-delete">Löschen</button><button type="button" id="edit-close">Abbrechen</button></div>
+  </form>
+</dialog>
+<datalist id="player-names"></datalist><datalist id="bosses"></datalist><datalist id="instances"></datalist>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

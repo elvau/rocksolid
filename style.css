@@ -31,7 +31,9 @@ button,select,input[type=search]{min-height:44px;border:1px solid var(--line);bo
 select,input[type=search]{display:block;width:100%;margin-top:4px;color:var(--ink)}
 button{cursor:pointer}
 button:hover{border-color:var(--dim)}
-button.primary{background:var(--link);border-color:var(--link);color:#14261c;font-weight:700}
+.button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);text-decoration:none}
+.button:hover{border-color:var(--dim)}
+:is(button,.button).primary{background:var(--link);border-color:var(--link);color:#14261c;font-weight:700}
 
 #filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding-top:20px}
 #filters label{flex:1 1 130px;color:var(--dim);font-size:15px}
@@ -60,10 +62,10 @@ button.primary{background:var(--link);border-color:var(--link);color:#14261c;fon
 .chips :is(.off,.other).chip{background-color:transparent!important;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)!important}
 .chips .gap{margin-left:8px}
 
-#raids{display:flex;flex-wrap:wrap;gap:8px;padding-top:20px}
-#raids a{display:flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font-size:19px;font-weight:500;text-decoration:none}
-#raids a:hover{border-color:var(--dim)}
-#raids a[aria-current]{background:var(--link);border-color:var(--link);color:#14261c;font-weight:700}
+.switch{display:flex;flex-wrap:wrap;gap:8px;padding-top:20px}
+.switch a{display:flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font-size:19px;font-weight:500;text-decoration:none}
+.switch a:hover{border-color:var(--dim)}
+.switch a[aria-current]{background:var(--link);border-color:var(--link);color:#14261c;font-weight:700}
 
 /* Qualitätsfarben von Wowhead, für dunklen Grund aufgehellt */
 :is(.items,.boss) a.q4{color:#c493ff!important}
@@ -112,18 +114,9 @@ footer p{margin:0}
 dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:24px}
 dialog::backdrop{background:#071111cc}
 dialog label{display:block;margin-top:12px}
-dialog textarea{width:100%;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:#0c1b1b;padding:10px;font:16px/1.4 ui-monospace,Consolas,monospace;resize:vertical}
 dialog .check{display:flex;gap:10px;align-items:center;min-height:44px}
 dialog .check input{width:20px;height:20px}
 .row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
-#assign-list{margin:0 0 16px;padding:0;list-style:none}
-#assign-list li{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-#assign-list small{display:block;color:var(--dim);font-size:15px}
-#assign-list .open b::after{content:" (offen)";color:#ffb4a0}
-#assign-publish{padding-bottom:16px}
-#publish{margin-top:18px;padding-top:6px;border-top:1px solid var(--line)}
-#import-msg:empty{display:none}
-#import-msg.bad{color:#ffb4a0}
 #tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;padding:7px 11px;border-radius:6px;background:#050d0d;border:1px solid var(--line);line-height:1.3}
 #tip small{display:block;color:var(--dim);font-size:15px}
 [hidden]{display:none!important}

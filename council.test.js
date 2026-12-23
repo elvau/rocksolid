@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOps, normalize } from './council.js';
-import { applyEdits, assignRaids, merge } from './loot.js';
+import { applyEdits, assignRaids, byPlayer, merge } from './loot.js';
 
 const raw = (id, over) => ({
   id, player: 'A', class: 'MAGE', date: '2026/12/20', time: '21:00:00', itemID: 1, itemName: 'Ding',
@@ -45,6 +45,17 @@ test('Wiederholtes Anwenden nach einem Speicherkonflikt ändert nichts mehr', ()
   ];
   const once = run(ops);
   assert.deepEqual(run(ops, once), once);
+});
+
+test('Zusatzloot-Instanz bleibt sichtbar, zählt aber nicht, und lässt sich zurückstellen', () => {
+  const list = [raw('1-7', { player: 'O', instance: "Onyxia's Lair-40 Player" })];
+  const op = (extra) => ({ type: 'instance', name: "Onyxia's Lair", extra });
+  const row = (state) => byPlayer(shown(state)).find((r) => r.player === 'O');
+  const state = run([{ type: 'import', list }, op(true), op(true)]);
+  assert.deepEqual(state.raids.extra, ["Onyxia's Lair"]);
+  assert.deepEqual([row(state).total, row(state).extra, row(state).last], [0, 1, '']);
+  assert.equal(row(run([op(false)], state)).total, 1);
+  assert.throws(() => run([{ type: 'instance', name: '', extra: true }]));
 });
 
 test('Ungültiges wird abgelehnt', () => {

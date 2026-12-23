@@ -17,11 +17,12 @@
 </div></header>
 
 <main class="wrap">
-  <div id="gate"><p id="gate-text" role="status">Wird geladen …</p><a id="login" class="button primary" href="api/login" hidden>Mit Discord anmelden</a></div>
+  <div id="gate"><p id="gate-text" role="status">Wird geladen …</p><a id="login" class="button primary" href="api/login" hidden>Mit Discord anmelden</a>
+    <button id="setup" type="button" class="primary" hidden>Bestehende Daten übernehmen</button></div>
 
   <div id="app" hidden>
     <nav id="tabs" class="switch" aria-label="Bereich">
-      <a href="#vergaben">Vergaben</a><a href="#raids">Raidgruppen</a><a href="#import">Import</a>
+      <a href="#vergaben">Vergaben</a><a href="#raids">Raidgruppen</a><a href="#import">Sync und Import</a><a href="#verlauf">Verlauf</a>
     </nav>
 
     <section id="tab-vergaben" aria-label="Vergaben">
@@ -52,7 +53,20 @@
       <ul id="groups"></ul>
     </section>
 
-    <section id="tab-import" aria-label="Import" hidden>
+    <section id="tab-import" aria-label="Sync und Import" hidden>
+      <h2>Schlüssel für Loot-Sync</h2>
+      <p class="note">Jeder PC, auf dem Loot-Sync läuft, bekommt einen eigenen Schlüssel. Damit lässt sich nur Loot einliefern, sonst nichts. Gesperrte Schlüssel gelten sofort nicht mehr.</p>
+      <ul id="keys"></ul>
+      <form id="key-form">
+        <label for="key-name">Für wen oder welchen PC?</label>
+        <input id="key-name" maxlength="40" required autocomplete="off" placeholder="z. B. PC Micky">
+        <button class="primary">Schlüssel erstellen</button>
+      </form>
+      <div id="key-new" hidden>
+        <p>Jetzt kopieren und in Loot-Sync einfügen. Er wird nur dieses eine Mal angezeigt.</p>
+        <input id="key-value" readonly aria-label="Neuer Schlüssel">
+      </div>
+      <p id="key-msg" class="bad" role="status"></p>
       <h2>Export aus dem Addon importieren</h2>
       <p class="note">Nur nötig, wenn Loot-Sync nicht läuft. Im Spiel <code>/rc history</code> öffnen, Format <b>JSON</b> wählen, alles kopieren und hier einfügen. Doppelte Einträge entstehen nicht.</p>
       <form id="import-form">
@@ -63,6 +77,13 @@
         <p id="import-msg" role="status"></p>
         <button class="primary">Einlesen</button>
       </form>
+    </section>
+
+    <section id="tab-verlauf" aria-label="Verlauf" hidden>
+      <h2>Letzte Änderungen</h2>
+      <p class="note">Die letzten 100 Speichervorgänge. Nur hier im LC-Bereich sichtbar.</p>
+      <p id="log-msg" class="bad" role="status"></p>
+      <ul id="log"></ul>
     </section>
   </div>
 </main>
@@ -82,7 +103,7 @@
       <label>Item-ID (Wowhead) <input id="e-itemID" inputmode="numeric" pattern="[0-9]*"></label>
       <label>Raidtag <input id="e-date" type="date"></label>
       <label>Boss <input id="e-boss" maxlength="80" list="bosses"></label>
-      <label>Instanz <input id="e-instance" maxlength="80" list="instances"></label>
+      <label>Instanz <input id="e-instance" maxlength="80" list="instance-names"></label>
     </div>
     <div class="fields">
       <label>Spieler <input id="e-player" maxlength="60" list="player-names" autocomplete="off" required></label>
@@ -97,7 +118,7 @@
       <button type="button" id="edit-delete">Löschen</button><button type="button" id="edit-close">Abbrechen</button></div>
   </form>
 </dialog>
-<datalist id="player-names"></datalist><datalist id="bosses"></datalist><datalist id="instances"></datalist>
+<datalist id="player-names"></datalist><datalist id="bosses"></datalist><datalist id="instance-names"></datalist>
 <script type="module" src="admin.js"></script>
 </body>
 </html>

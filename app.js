@@ -2,6 +2,11 @@ import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instan
 import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, load, pip, plural, wowhead } from './ui.js';
 
 const DAYS_SHOWN = 8;
+// Live-Stand vom Server. Antwortet er nicht, gilt die tägliche Sicherung im Repo. GitHub Pages holt sie direkt aus
+// dem Repo, weil die Sicherung dort keine neue Veröffentlichung auslöst.
+const ON_GITHUB = location.hostname.endsWith('.github.io');
+const LIVE = `${ON_GITHUB ? 'https://rocksolid-byd.pages.dev/' : ''}api/loot`;
+const BACKUP = ON_GITHUB ? 'https://raw.githubusercontent.com/elvau/rocksolid/main/data/' : 'data/';
 
 let all = []; // mit Korrekturen und Raid-Zuordnung
 let entries = []; // davon die gewählte Instanz
@@ -11,6 +16,7 @@ let config = { teams: [], overrides: {} };
 let raid = '';
 let sort = { key: 'total', dir: -1 };
 let allDays = false;
+let live = true;
 const open = new Set();
 
 const teamName = (id) => config.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
@@ -177,6 +183,7 @@ function showInstance() {
   $('stand').textContent = days.length
     ? `${plural(days.length, 'Raidtag', 'Raidtage')}, zuletzt ${day(days[0], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
     : 'Noch kein Loot eingetragen';
+  if (!live) $('stand').textContent += '. Live-Daten gerade nicht erreichbar, das ist die letzte Sicherung.';
   render();
 }
 
@@ -207,11 +214,25 @@ document.addEventListener('pointermove', (event) => {
   tip.style.top = `${Math.max(8, event.clientY - tip.offsetHeight - 12)}px`;
 });
 
+async function loadData() {
+  try {
+    const response = await fetch(LIVE, { cache: 'no-cache', signal: AbortSignal.timeout(6000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { loot, edits, raids } = await response.json();
+    return { loot: merge([], loot).entries, edits, raids };
+  } catch (error) {
+    console.warn('Live-Daten nicht erreichbar, nehme die Sicherung.', error);
+    live = false;
+    const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map((name) => load(`${BACKUP}${name}.json`)));
+    // merge() räumt auch dann auf, wenn jemand den rohen Export als loot.json hochlädt.
+    return { loot: merge([], parse(loot)).entries, edits: JSON.parse(edits), raids: JSON.parse(raids) };
+  }
+}
+
 try {
-  const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map((name) => load(`data/${name}.json`)));
-  config = { overrides: {}, ...JSON.parse(raids) };
-  // merge() räumt auch dann auf, wenn jemand den rohen Export als loot.json hochlädt.
-  const corrected = applyEdits(merge([], parse(loot)).entries, JSON.parse(edits));
+  const { loot, edits, raids } = await loadData();
+  config = { overrides: {}, ...raids };
+  const corrected = applyEdits(loot, edits);
   all = assignRaids(corrected, config).entries;
   names = instances(all);
   readHash();

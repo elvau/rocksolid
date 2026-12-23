@@ -59,7 +59,7 @@ function render(groups) {
   const list = (id, key) => $(id).replaceChildren(...options([...new Set(awards.map(key))].filter(Boolean).sort().map((v) => [v])));
   list('player-names', (e) => e.player);
   list('bosses', (e) => e.boss);
-  list('instances', (e) => e.instance);
+  list('instance-names', (e) => e.instance);
   renderAwards();
   renderTeams(state.raids.teams);
   renderGroups(groups);
@@ -240,7 +240,7 @@ async function api(path, body) {
   const isJson = response.headers.get('content-type')?.includes('json');
   if (!isJson) throw Object.assign(new Error('Diese Adresse hat keinen LC-Server. Der LC-Bereich liegt unter ' + LC_SITE + '/admin.html'), { status: 0 });
   const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status, setup: data.setup });
   return data;
 }
 
@@ -250,6 +250,7 @@ function gate(text, canLogin) {
   $('pending').hidden = true;
   $('gate-text').textContent = text;
   $('login').hidden = !canLogin;
+  $('setup').hidden = true;
 }
 
 function setBase({ me, ...next }) {
@@ -270,7 +271,7 @@ $('save').addEventListener('click', async () => {
     storeDraft();
     recompute();
     $('pending').hidden = false;
-    $('pending-text').textContent = 'Gespeichert. In ein bis zwei Minuten auf der Lootseite.';
+    $('pending-text').textContent = 'Gespeichert. Auf der Lootseite sofort sichtbar.';
     setTimeout(() => { if (!ops.length) $('pending').hidden = true; }, 6000);
   } catch (error) {
     if (error.status === 401) gate('Deine Anmeldung ist abgelaufen. Deine Änderungen bleiben erhalten.', true);
@@ -295,17 +296,60 @@ $('filters').addEventListener('input', () => { limit = PAGE; renderAwards(); });
 $('filters').addEventListener('submit', (event) => event.preventDefault());
 $('more').addEventListener('click', () => { limit += PAGE; renderAwards(); });
 
+// Schlüssel für Loot-Sync und Verlauf. Beides wirkt sofort und braucht kein Speichern.
+const time = (iso) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+function renderKeys(keys) {
+  $('keys').replaceChildren(...keys.map((key) => h('li', {},
+    h('div', {}, h('b', {}, key.name), h('small', {}, `erstellt von ${key.by}, ${key.used ? `zuletzt benutzt ${time(key.used)}` : 'noch nie benutzt'}`)),
+    h('button', { type: 'button', onclick: () => {
+      if (confirm(`Schlüssel "${key.name}" sperren? Loot-Sync läuft auf diesem PC dann nicht mehr.`)) keyCall('revoke', { id: key.id }).then((list) => list && renderKeys(list));
+    } }, 'Sperren'))));
+}
+async function keyCall(path, body) {
+  $('key-msg').textContent = '';
+  try {
+    return await api(path, body);
+  } catch (error) {
+    $('key-msg').textContent = error.status === undefined ? 'Keine Verbindung.' : error.message;
+    return null;
+  }
+}
+$('key-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const result = await keyCall('keys', { name: $('key-name').value });
+  if (!result) return;
+  renderKeys(result.keys);
+  $('key-name').value = '';
+  $('key-new').hidden = false;
+  $('key-value').value = result.key;
+  $('key-value').focus();
+  $('key-value').select();
+});
+async function showLog() {
+  $('log-msg').textContent = '';
+  try {
+    $('log').replaceChildren(...(await api('history')).map((row) => h('li', {},
+      h('small', {}, time(row.at)), h('b', {}, row.name), h('div', {}, row.text))));
+  } catch (error) {
+    $('log-msg').textContent = error.status === undefined ? 'Keine Verbindung.' : error.message;
+  }
+}
+
+const TABS = ['vergaben', 'raids', 'import', 'verlauf'];
 function showTab() {
   const wanted = location.hash.slice(1);
-  const tab = ['vergaben', 'raids', 'import'].includes(wanted) ? wanted : 'vergaben';
-  for (const name of ['vergaben', 'raids', 'import']) $(`tab-${name}`).hidden = name !== tab;
+  const tab = TABS.includes(wanted) ? wanted : 'vergaben';
+  if (base && tab === 'import') keyCall('keys').then((keys) => keys && renderKeys(keys));
+  if (base && tab === 'verlauf') showLog();
+  $('key-new').hidden = true;
+  $('key-value').value = '';
+  for (const name of TABS) $(`tab-${name}`).hidden = name !== tab;
   for (const link of $('tabs').children) {
     if (link.hash === `#${tab}`) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
 }
 addEventListener('hashchange', showTab);
-showTab();
 
 const REASONS = {
   '#keine-rolle': 'Dein Discord-Konto hat die LC-Rolle nicht. Lass sie dir auf dem Gilden-Discord geben und melde dich neu an.',
@@ -323,6 +367,22 @@ try {
     recompute();
   }
 } catch (error) {
-  if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raidgruppen an.', true);
+  if (error.setup) {
+    gate('Die Datenbank ist verbunden, aber noch leer. Übernimm einmalig den Stand aus den bisherigen Dateien. Danach wird automatisch geprüft, ob alles angekommen ist.', false);
+    $('setup').hidden = false;
+  } else if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raidgruppen an.', true);
   else gate(error.message, error.status === 403);
 }
+showTab();
+
+$('setup').addEventListener('click', async () => {
+  $('setup').disabled = true;
+  try {
+    const { done } = await api('setup', {});
+    gate(`Übernommen und geprüft: ${done}. Seite wird neu geladen …`, false);
+    setTimeout(() => location.reload(), 2500);
+  } catch (error) {
+    $('gate-text').textContent = error.status === undefined ? 'Keine Verbindung. Nichts übernommen.' : error.message;
+    $('setup').disabled = false;
+  }
+});

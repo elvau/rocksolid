@@ -108,7 +108,9 @@ const OPS = {
 // state: { loot, edits, raids }. Gibt einen neuen Stand zurück oder wirft mit verständlicher Meldung.
 export function applyOps(state, ops, stamp) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 300) fail('Keine oder zu viele Änderungen.');
-  const next = normalize(structuredClone(state));
+  // loot wird nie verändert, nur ersetzt. Eine Kopie würde bei tausenden Vergaben unnötig Zeit kosten.
+  const { loot, ...rest } = state;
+  const next = normalize({ loot, ...structuredClone(rest) });
   const summary = ops.map((op) => (Object.hasOwn(OPS, op?.type) ? OPS[op.type](next, op, stamp) : fail('Unbekannte Änderung.')));
   return { state: next, summary };
 }
@@ -121,7 +123,7 @@ export function normalize({ loot, edits, raids }) {
   };
 }
 
-// Dateiinhalte, wie sie im Repo liegen. Eine Vergabe pro Zeile, darauf verlässt sich auch Loot-Sync.
+// Dateiinhalte der Sicherung im Repo. Eine Vergabe pro Zeile, damit Git nur echte Änderungen zeigt.
 export const FILES = {
   loot: ['data/loot.json', (loot) => `[\n${loot.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`],
   edits: ['data/edits.json', (edits) => `${JSON.stringify(edits, null, 1)}\n`],

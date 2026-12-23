@@ -102,7 +102,8 @@ export function parse(text) {
 }
 
 const when = (entry) => `${entry.date} ${entry.time}`;
-const newestFirst = (a, b) => when(b).localeCompare(when(a)) || b.id.localeCompare(a.id);
+const descending = (a, b) => (a < b ? 1 : a > b ? -1 : 0); // localeCompare wäre bei tausenden Einträgen spürbar langsam
+export const newestFirst = (a, b) => descending(when(a), when(b)) || descending(a.id, b.id);
 
 // Führt einen Export mit dem Bestand zusammen. Gleiche ID = gleiche Vergabe, der Import gewinnt.
 // Wurde eine Vergabe nachträglich zu Disenchant geändert, verschwindet sie auch aus dem Bestand.
@@ -117,8 +118,9 @@ export function merge(existing, incoming) {
     }
     const entry = clean(raw);
     const old = byId.get(entry.id);
-    if (!old) stats.added++;
-    else if (JSON.stringify(old) !== JSON.stringify(entry)) stats.updated++;
+    if (old && JSON.stringify(old) === JSON.stringify(entry)) continue;
+    if (old) stats.updated++;
+    else stats.added++;
     byId.set(entry.id, entry);
   }
   return { entries: [...byId.values()].sort(newestFirst), stats };
@@ -131,8 +133,8 @@ export function raidDay({ date, time }) {
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
-// Legt die Korrekturen des Loot Council über die Daten aus dem Addon. Sie liegen getrennt in
-// edits.json, damit der nächste Sync sie nicht überschreibt:
+// Legt die Korrekturen des Loot Council über die Daten aus dem Addon. Sie liegen getrennt
+// vom Bestand, damit der nächste Sync sie nicht überschreibt:
 //   added:  { id: Vergabe }   von Hand nachgetragen
 //   awards: { id: { player, class, response, slot, raid, hidden, by, at } }   nur geänderte Felder
 export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidden = false } = {}) {
@@ -149,7 +151,7 @@ export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidd
 
 // Ordnet jede Vergabe einem Raid zu. Eine Gruppe ist alles, was ein Lootmeister an einem Raidtag
 // vergeben hat. Reihenfolge der Regeln:
-//   1. manuelle Zuordnung aus raids.json ("2026-12-20|Name": "raid-id" oder "ignore")
+//   1. manuelle Zuordnung durch das LC ("2026-12-20|Name": "raid-id" oder "ignore")
 //   2. der Lootmeister ist einem Raid fest zugeordnet
 //   3. Vertretung: die Gewinner haben deutlich überwiegend denselben Stammraid
 //   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid

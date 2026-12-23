@@ -1,39 +1,38 @@
 ﻿<#
-  Lädt neue Vergaben aus dem Addon RocksolidLoot nach data/loot.json auf GitHub.
+  Schickt neue Vergaben aus dem Addon RocksolidLoot an die Lootseite.
   Läuft, bis das Fenster geschlossen wird, und reagiert auf jedes /rsloot, /reload und Ausloggen.
 
   -Once        einmal abgleichen und beenden
-  -NewToken    gespeicherten GitHub-Token ersetzen
+  -NewKey      gespeicherten Schlüssel ersetzen
   -File        Pfad zur RocksolidLoot.lua, falls sie nicht gefunden wird
 #>
 param(
     [switch]$Once,
-    [switch]$NewToken,
+    [switch]$NewKey,
     [string]$File,
-    [string]$Repo = 'elvau/rocksolid',
-    [string]$Branch = 'main',
-    [string]$Api = 'https://api.github.com'
+    [string]$Site = 'https://rocksolid-byd.pages.dev'
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $utf8 = New-Object Text.UTF8Encoding $false
-$dataPath = 'data/loot.json'
+$chunk = 200 # Vergaben je Anfrage, damit der Server mit wenig Rechenzeit auskommt
 $configDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RocksolidLoot'
-$tokenFile = Join-Path $configDir 'token.txt'
+$keyFile = Join-Path $configDir 'key.txt'
+$oldTokenFile = Join-Path $configDir 'token.txt' # GitHub-Token früherer Versionen
 
 function Say($text) { Write-Host ("{0:HH:mm:ss}  {1}" -f (Get-Date), $text) }
 
-# Windows verschlüsselt den Token mit dem Benutzerkonto (DPAPI). Er ist nur auf diesem PC lesbar.
-function Get-Token {
-    if ($NewToken -or -not (Test-Path $tokenFile)) {
-        Write-Host "GitHub-Token fehlt. Anleitung: README, Abschnitt 'Automatischer Sync'."
-        $secure = Read-Host 'Token einfuegen (Eingabe bleibt unsichtbar)' -AsSecureString
+# Windows verschlüsselt den Schlüssel mit dem Benutzerkonto (DPAPI). Er ist nur auf diesem PC lesbar.
+function Get-Key {
+    if ($NewKey -or -not (Test-Path $keyFile)) {
+        Write-Host "Sync-Schluessel fehlt. Im LC-Bereich unter 'Sync und Import' erstellen: $Site/admin.html#import"
+        $secure = Read-Host 'Schluessel einfuegen (Eingabe bleibt unsichtbar)' -AsSecureString
         New-Item -ItemType Directory -Force $configDir | Out-Null
-        ConvertFrom-SecureString $secure | Set-Content $tokenFile
+        ConvertFrom-SecureString $secure | Set-Content $keyFile
     }
-    $secure = Get-Content $tokenFile | ConvertTo-SecureString
-    (New-Object Management.Automation.PSCredential 'x', $secure).GetNetworkCredential().Password
+    $secure = Get-Content $keyFile | ConvertTo-SecureString
+    (New-Object Management.Automation.PSCredential 'x', $secure).GetNetworkCredential().Password.Trim()
 }
 
 function Find-AddonFile {
@@ -60,66 +59,32 @@ function Get-StatusCode($err) {
     if ($err.Exception.PSObject.Properties['Response'] -and $err.Exception.Response) { [int]$err.Exception.Response.StatusCode } else { 0 }
 }
 
-function Sync-Loot($path, $token) {
-    $headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'loot-sync' }
-    $url = "$Api/repos/$Repo/contents/$dataPath"
+# Der Server gleicht anhand der ID ab, was neu oder geändert ist. Entfernt wird nur, was im Addon zu Disenchant wurde.
+function Sync-Loot($path, $key) {
     $local = @(Read-Awards $path)
     if (-not $local.Count) { Say 'Noch keine Vergaben in der Addon-Datei.'; return }
 
-    $sha = $null
-    $old = "[]"
-    try {
-        $remote = Invoke-RestMethod "${url}?ref=$Branch" -Headers $headers
-        $sha = $remote.sha
-        if ($remote.size -gt 0 -and -not $remote.content) { throw 'loot.json ist zu gross fuer die GitHub-API. Nichts geaendert.' }
-        $old = $utf8.GetString([Convert]::FromBase64String(($remote.content -replace '\s', ''))).TrimStart([char]0xFEFF)
-    } catch {
-        if ((Get-StatusCode $_) -ne 404) { throw }
-        # 404 kommt auch bei fehlendem Zugriff. Nur wenn der Branch lesbar ist, fehlt wirklich bloss die Datei.
-        Invoke-RestMethod "$Api/repos/$Repo/branches/$Branch" -Headers $headers | Out-Null
-    }
-
-    $awards = @{}
-    foreach ($line in $old -split "`n") {
-        if ($line -match '^\s*(\{"id":"([^"]+)".*\}),?\s*$') { $awards[$Matches[2]] = $Matches[1] }
-    }
-    # Sicherung: Lieber abbrechen als Bestand verlieren, wenn das Dateiformat unerwartet ist.
-    $parsed = ConvertFrom-Json $old
-    $expected = @($parsed | Where-Object { $_ }).Count
-    if ($awards.Count -ne $expected) {
-        throw "loot.json hat ein unerwartetes Format ($($awards.Count) von $expected Eintraegen lesbar). Bitte einmal ueber 'Loot importieren' auf der Webseite neu speichern."
-    }
-
     $added = 0; $changed = 0; $removed = 0
-    foreach ($line in $local) {
-        if ($line -notmatch '^\{"id":"([^"]+)"') { continue }
-        $id = $Matches[1]
-        if ($line.EndsWith('"isAwardReason":true}')) {
-            if ($awards.ContainsKey($id)) { $awards.Remove($id); $removed++ }
-        } elseif (-not $awards.ContainsKey($id)) {
-            $awards[$id] = $line; $added++
-        } elseif ($awards[$id] -cne $line) {
-            $awards[$id] = $line; $changed++
-        }
+    for ($i = 0; $i -lt $local.Count; $i += $chunk) {
+        $part = $local[$i..([Math]::Min($i + $chunk, $local.Count) - 1)]
+        $result = Invoke-RestMethod "$Site/api/sync" -Method Post -Headers @{ Authorization = "Bearer $key" } `
+            -ContentType 'application/json; charset=utf-8' -Body $utf8.GetBytes('[' + ($part -join ',') + ']')
+        # Ohne diese Zahlen hat nicht unser Server geantwortet.
+        if ($null -eq $result.total) { throw 'Unerwartete Antwort der Lootseite.' }
+        $added += $result.added; $changed += $result.changed; $removed += $result.removed
     }
-    if (-not ($added + $changed + $removed)) { Say "Alles aktuell ($($awards.Count) Items)."; return }
-
-    # Die ID beginnt mit der Serverzeit, sortiert also chronologisch.
-    $sorted = $awards.GetEnumerator() |
-        Sort-Object { [long]($_.Key -split '-')[0] }, { [int]($_.Key -split '-')[1] } -Descending | ForEach-Object { $_.Value }
-    $new = "[`n" + ($sorted -join ",`n") + "`n]`n"
-    ConvertFrom-Json $new | Out-Null
-    $body = @{
-        message = "Loot-Sync: $added neu, $changed geaendert, $removed entfernt"
-        content = [Convert]::ToBase64String($utf8.GetBytes($new))
-        branch  = $Branch
+    if ($added + $changed + $removed) {
+        Say "Hochgeladen: $added neu, $changed geaendert, $removed entfernt. Sofort auf der Webseite."
+    } else {
+        Say "Alles aktuell ($($result.total) Items)."
     }
-    if ($sha) { $body.sha = $sha }
-    Invoke-RestMethod $url -Method Put -Headers $headers -ContentType 'application/json' -Body (ConvertTo-Json $body) | Out-Null
-    Say "Hochgeladen: $added neu, $changed geaendert, $removed entfernt. In ein bis zwei Minuten auf der Webseite."
+    if (Test-Path $oldTokenFile) {
+        Remove-Item $oldTokenFile
+        Say 'Der alte GitHub-Token wurde von diesem PC entfernt. Bitte auch auf GitHub loeschen: https://github.com/settings/personal-access-tokens'
+    }
 }
 
-$token = Get-Token
+$key = Get-Key
 if (-not $File) { $File = Find-AddonFile }
 if (-not $File -or -not (Test-Path $File)) {
     throw 'RocksolidLoot.lua nicht gefunden. Addon installieren, einloggen, /rsloot eingeben und neu starten. Sonst Pfad mit -File angeben.'
@@ -132,19 +97,17 @@ while ($true) {
     try {
         $stamp = (Get-Item $File).LastWriteTimeUtc
         if ($stamp -ne $seen) {
-            try { Sync-Loot $File $token }
-            catch {
-                # Jemand anderes hat gleichzeitig gespeichert: mit dem neuen Stand noch einmal.
-                if ((Get-StatusCode $_) -ne 409) { throw }
-                Sync-Loot $File $token
-            }
+            Sync-Loot $File $key
             $seen = $stamp
             $failed = $null
         }
     } catch {
         if ($Once) { throw }
         $code = Get-StatusCode $_
-        $message = if ($code -in 401, 403, 404) { "GitHub lehnt ab (HTTP $code). Token abgelaufen oder ohne Schreibrecht? Neu setzen mit: Loot-Sync.cmd -NewToken" } else { $_.Exception.Message }
+        $message = if ($code -eq 401) { "Schluessel unbekannt oder gesperrt. Neuen setzen mit: Loot-Sync.cmd -NewKey" }
+            elseif ($code -eq 503) { 'Die Datenbank der Lootseite ist noch nicht eingerichtet.' }
+            elseif ($code) { "Lootseite antwortet mit HTTP $code. Neuer Versuch in einer Minute." }
+            else { $_.Exception.Message }
         if ($message -ne $failed) { Say "Fehler: $message"; $failed = $message }
         Start-Sleep 50
     }

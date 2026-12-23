@@ -1,14 +1,18 @@
-// LC-Bereich: Anmeldung über Discord, Speichern über GitHub. Läuft als Cloudflare Pages Function.
+// Server für Lootseite, LC-Bereich und Loot-Sync. Läuft als Cloudflare Pages Function, Daten liegen in D1.
+//
+//   GET  loot                      öffentlich: der aktuelle Stand
+//   POST sync                      Loot-Sync, mit eigenem Schlüssel. Kann nur Vergaben einliefern.
+//   GET  login, callback           Anmeldung über Discord
+//   alles andere                   nur mit LC-Rolle
 //
 // Einstellungen im Cloudflare-Projekt (nur "Production"), siehe README:
-//   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID,
-//   DISCORD_ROLE_ID  (mehrere mit Komma),  SESSION_SECRET,  GITHUB_TOKEN
-import { FILES, applyOps, normalize } from '../../council.js';
+//   DB  (D1-Datenbank),  DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID,
+//   DISCORD_ROLE_ID  (mehrere mit Komma),  SESSION_SECRET
+import { FILES, normalize } from '../../council.js';
 import { merge } from '../../loot.js';
+import { Conflict, Invalid, NotReady, change, createKey, history, listKeys, read, revokeKey, setup, useKey } from '../../store.js';
 
-const REPO = 'elvau/rocksolid';
-const BRANCH = 'main';
-const SETTINGS = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_GUILD_ID', 'DISCORD_ROLE_ID', 'SESSION_SECRET', 'GITHUB_TOKEN'];
+const SETTINGS = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_GUILD_ID', 'DISCORD_ROLE_ID', 'SESSION_SECRET'];
 const MAX_BODY = 3_000_000;
 const ROLE_CACHE_MS = 60_000;
 const USER_AGENT = 'DiscordBot (loot-council, 1.0)'; // Format, das Discord verlangt; GitHub ist es egal
@@ -79,7 +83,7 @@ async function councilMember(token, env) {
     const allowed = env.DISCORD_ROLE_ID.split(',').map((id) => id.trim()).filter(Boolean);
     if (data.roles?.some((id) => allowed.includes(id))) {
       const name = data.nick || data.user?.global_name || data.user?.username || 'LC';
-      member = { name: name.replace(/[\p{Cc}<>@]/gu, '').trim().slice(0, 40) || 'LC' };
+      member = { name: name.replace(/[\p{Cc}<>@]/gu, '').trim().slice(0, 40) || 'LC', discord: String(data.user?.id ?? '') };
     }
   }
   if (roleCache.size > 500) roleCache.clear();
@@ -127,83 +131,108 @@ async function callback(request, url, env) {
   return redirect('/admin.html', cookie('state', '', 0), cookie('lc', await seal({ token, exp: Date.now() + maxAge * 1000 }, env), maxAge));
 }
 
-async function github(env, path, init = {}) {
-  return fetch(`${env.GITHUB_API ?? 'https://api.github.com'}/repos/${REPO}/${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
-      'user-agent': USER_AGENT, 'x-github-api-version': '2022-11-28',
-    },
-  });
-}
-
-async function readState(env) {
-  const files = await Promise.all(Object.entries(FILES).map(async ([name, [path]]) => {
-    const response = await github(env, `contents/${path}?ref=${BRANCH}`);
-    if (!response.ok) throw new HttpError(502, `GitHub: ${path} nicht lesbar (HTTP ${response.status}).`);
-    const file = await response.json();
-    // Ab 1 MB liefert GitHub keinen Inhalt mehr mit. Nie mit leerem Stand weiterarbeiten.
-    if (!file.content) throw new HttpError(502, `GitHub: ${path} ist leer oder zu groß.`);
-    const body = new TextDecoder().decode(fromBase64(file.content.replace(/\s/g, '')));
-    return [name, { sha: file.sha, data: JSON.parse(body) }];
-  }));
-  const { loot, edits, raids } = Object.fromEntries(files);
-  return {
-    sha: { loot: loot.sha, edits: edits.sha, raids: raids.sha },
-    state: normalize({ loot: merge([], loot.data).entries, edits: edits.data, raids: raids.data }),
-  };
-}
-
-async function save(request, env, member) {
+async function readBody(request) {
   if (Number(request.headers.get('content-length')) > MAX_BODY) throw new HttpError(413, 'Zu viele Daten auf einmal.');
-  const { ops } = await request.json().catch(() => ({}));
-  // Bei einem Konflikt wird alles auf den frischen Stand noch einmal angewendet. Das geht gefahrlos,
-  // weil jede Änderung mit gleichem Stempel wiederholt dasselbe Ergebnis liefert.
-  const stamp = { by: member.name, at: new Date().toISOString().slice(0, 16) };
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const { sha, state } = await readState(env);
-    let result;
-    try {
-      result = applyOps(state, ops, stamp);
-    } catch (error) {
-      throw new HttpError(400, error.message);
-    }
-    const message = `LC ${member.name}: ${result.summary.length === 1 ? result.summary[0] : `${result.summary.length} Änderungen`}\n\n${result.summary.map((line) => `- ${line}`).join('\n')}`.replaceAll('@', '');
-    let conflict = false;
-    for (const [name, [path, format]] of Object.entries(FILES)) {
-      if (JSON.stringify(state[name]) === JSON.stringify(result.state[name])) continue;
-      const response = await github(env, `contents/${path}`, {
-        method: 'PUT',
-        body: JSON.stringify({ message, branch: BRANCH, sha: sha[name], content: toBase64(new TextEncoder().encode(format(result.state[name]))) }),
-      });
-      if (response.status === 409) { conflict = true; break; }
-      if (!response.ok) throw new HttpError(502, `GitHub hat nicht gespeichert (HTTP ${response.status}).`);
-    }
-    if (!conflict) return json({ me: member.name, ...result.state });
+  const body = await request.text();
+  if (body.length > MAX_BODY) throw new HttpError(413, 'Zu viele Daten auf einmal.');
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new HttpError(400, 'Daten nicht lesbar.');
   }
-  throw new HttpError(409, 'Jemand speichert gerade gleichzeitig. Bitte noch einmal versuchen.');
+}
+
+// Öffentlicher Stand. Hat der Browser ihn schon, kostet die Nachfrage eine gelesene Zeile und keine Übertragung.
+async function publicLoot(request, env) {
+  const { version, state } = await read(env.DB);
+  const headers = { etag: `"${version}"`, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' };
+  if (request.headers.get('if-none-match')?.includes(version)) return new Response(null, { status: 304, headers });
+  return new Response(JSON.stringify(state), { headers: { ...headers, 'content-type': 'application/json' } });
+}
+
+async function sync(request, env) {
+  const key = /^Bearer (rsk_[\w-]{32})$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const name = key && (await useKey(env.DB, key));
+  if (!name) throw new HttpError(401, 'Sync-Schlüssel unbekannt oder gesperrt.');
+  const list = await readBody(request);
+  const count = (before, after) => {
+    const loot = (records) => [...records].filter(([, [kind]]) => kind === 'loot');
+    const now = loot(after);
+    return {
+      added: now.filter(([id]) => !before.has(id)).length,
+      changed: now.filter(([id, record]) => before.has(id) && before.get(id)[2] !== record[2]).length,
+      removed: loot(before).filter(([id]) => !after.has(id)).length,
+      total: now.length,
+    };
+  };
+  const { before, after } = await change(env.DB, [{ type: 'import', list }], { name: `Loot-Sync ${name}` }, (summary, from, to) => {
+    const { added, changed, removed } = count(from, to);
+    return `${added} neu, ${changed} geändert, ${removed} entfernt`;
+  });
+  return json(count(before, after));
+}
+
+// Stand aus den Dateien, die mit der Seite ausgeliefert werden.
+async function readFiles(request, env) {
+  const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map(async (name) => {
+    const response = await env.ASSETS.fetch(new URL(`/${FILES[name][0]}`, request.url));
+    if (!response.ok) throw new HttpError(502, `${FILES[name][0]} ist nicht lesbar.`);
+    return response.json();
+  }));
+  return normalize({ loot: merge([], loot).entries, edits, raids });
+}
+
+async function newKey(request, env, member) {
+  const { name } = await readBody(request);
+  if (typeof name !== 'string' || !/^[^\p{Cc}<>"]{1,40}$/u.test(name.trim())) throw new HttpError(400, 'Name fehlt oder ist ungültig.');
+  const key = `rsk_${randomToken()}`;
+  await createKey(env.DB, name.trim(), key, member);
+  return json({ key, keys: await listKeys(env.DB) });
 }
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const route = `${request.method} ${url.pathname.replace(/^\/api\//, '')}`;
   try {
+    if (!env.DB) throw new HttpError(503, 'Noch nicht eingerichtet, es fehlt: DB');
+    if (route === 'GET loot') return await publicLoot(request, env);
+    if (route === 'POST sync') return await sync(request, env);
+
     const missing = SETTINGS.filter((name) => !env[name]);
     if (missing.length) throw new HttpError(500, `Noch nicht eingerichtet, es fehlt: ${missing.join(', ')}`);
     if (request.method === 'POST' && request.headers.get('origin') !== url.origin) throw new HttpError(403, 'Anfrage von fremder Seite.');
+    if (route === 'GET login') return login(url, env);
+    if (route === 'GET callback') return await callback(request, url, env);
+    if (route === 'POST logout') return new Response(null, { status: 204, headers: { 'set-cookie': cookie('lc', '', 0) } });
 
+    const member = await requireCouncil(request, env);
     switch (route) {
-      case 'GET login': return login(url, env);
-      case 'GET callback': return await callback(request, url, env);
-      case 'POST logout': return new Response(null, { status: 204, headers: { 'set-cookie': cookie('lc', '', 0) } });
-      case 'GET data': {
-        const member = await requireCouncil(request, env);
-        return json({ me: member.name, ...(await readState(env)).state });
+      case 'GET data': return json({ me: member.name, ...(await read(env.DB)).state });
+      case 'POST save': {
+        const { state } = await change(env.DB, (await readBody(request))?.ops, member);
+        return json({ me: member.name, ...state });
       }
-      case 'POST save': return await save(request, env, await requireCouncil(request, env));
+      case 'POST setup': {
+        const files = await readFiles(request, env);
+        try {
+          return json({ done: await setup(env.DB, files, member) });
+        } catch (error) {
+          throw error instanceof Conflict ? new HttpError(409, 'Die Datenbank ist schon eingerichtet.') : error;
+        }
+      }
+      case 'GET history': return json(await history(env.DB));
+      case 'GET keys': return json(await listKeys(env.DB));
+      case 'POST keys': return await newKey(request, env, member);
+      case 'POST revoke': {
+        await revokeKey(env.DB, String((await readBody(request))?.id), member);
+        return json(await listKeys(env.DB));
+      }
       default: throw new HttpError(404, 'Gibt es nicht.');
     }
   } catch (error) {
+    if (error instanceof NotReady) return json({ error: 'Die Datenbank ist noch leer.', setup: true }, 503);
+    if (error instanceof Conflict) return json({ error: 'Jemand hat gerade gleichzeitig gespeichert. Bitte noch einmal versuchen.' }, 409);
+    if (error instanceof Invalid) return json({ error: error.message }, 400);
     if (!(error instanceof HttpError)) console.error(error);
     return json({ error: error instanceof HttpError ? error.message : 'Unerwarteter Fehler.' }, error.status ?? 500);
   }

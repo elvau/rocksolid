@@ -2,6 +2,18 @@
 
 Lootübersicht der WoW-Forever-Gilde Rocksolid. Statische Seite ohne Build-Schritt, Daten aus RCLootCouncil.
 
+## Wo die Daten liegen
+
+Alles liegt in einer Datenbank bei Cloudflare (D1). Lootseite, LC-Bereich und Loot-Sync greifen darauf zu, Änderungen
+sind sofort sichtbar. `data/*.json` im Repo ist die Sicherung: Die GitHub Action *Datensicherung* schreibt sie einmal
+am Tag. Antwortet die Datenbank nicht, zeigt die Lootseite diese Sicherung und sagt das dazu.
+
+**`data/*.json` nicht von Hand ändern**, die nächste Sicherung überschreibt es.
+
+Im Gratis-Tarif von Cloudflare entstehen keine Kosten: Ist das Tageslimit erreicht, gibt es bis Mitternacht UTC Fehler
+statt einer Rechnung. Ein Seitenaufruf liest höchstens jede Vergabe einmal, oft nur eine Zeile. Erlaubt sind 5 Millionen
+Zeilen am Tag.
+
 ## Veröffentlichen (einmalig)
 
 GitHub: *Settings → Pages → Deploy from a branch → `main` / `(root)`*. Die Seite liegt danach unter
@@ -10,30 +22,35 @@ GitHub: *Settings → Pages → Deploy from a branch → `main` / `(root)`*. Die
 ## Automatischer Sync aus WoW
 
 WoW-Addons dürfen nicht ins Internet. Deshalb arbeiten zwei Teile zusammen: Das Addon `RocksolidLoot` schreibt die
-RCLootCouncil-Historie in eine Datei, `Loot-Sync` lädt neue Einträge daraus auf GitHub. Es genügt, wenn eine Person
+RCLootCouncil-Historie in eine Datei, `Loot-Sync` schickt sie an die Lootseite. Es genügt, wenn eine Person
 im Council das laufen hat. Mehrere gleichzeitig stören sich nicht.
 
 **Einrichten (einmalig, Windows)**
 
 1. Dieses Repo herunterladen: *Code → Download ZIP*, entpacken.
 2. Den Ordner `sync/RocksolidLoot` nach `World of Warcraft/<Forever-Ordner>/Interface/AddOns/` kopieren, neben `RCLootCouncil`.
-3. Auf GitHub einen Token erstellen: *Settings → Developer settings → Fine-grained tokens → Generate new token*.
-   *Only select repositories*: `rocksolid`. *Permissions → Contents*: **Read and write**. Sonst nichts.
-4. Einloggen, `/rsloot` eingeben.
-5. `sync/Loot-Sync.cmd` starten und den Token einfügen. Windows speichert ihn verschlüsselt für dein Benutzerkonto.
+3. Einloggen, `/rsloot` eingeben.
+4. Im LC-Bereich unter *Sync und Import* einen Schlüssel für diesen PC erstellen und kopieren.
+5. `sync/Loot-Sync.cmd` starten und den Schlüssel einfügen. Windows speichert ihn verschlüsselt für dein Benutzerkonto.
+
+Mit dem Schlüssel lässt sich nur Loot einliefern. Geht er verloren oder verlässt jemand das Council: im LC-Bereich
+*Sperren*. Einen neuen setzen: `Loot-Sync.cmd -NewKey`.
+
+**Umstieg von der alten Version mit GitHub-Token:** `Loot-Sync.ps1` durch die neue ersetzen, starten, Schlüssel
+einfügen. Nach dem ersten erfolgreichen Sync entfernt das Skript den alten Token vom PC. Den Token danach auch auf
+GitHub löschen. Die alte Version schreibt nur noch in die Sicherung, ihr Loot erscheint nicht auf der Seite.
 
 **Nach jedem Raid**
 
 `Loot-Sync.cmd` offen haben und `/rsloot` eingeben. Das lädt die Oberfläche neu, denn WoW schreibt die Datei nur bei
-`/reload`, Logout und Spielende. Ausloggen reicht also auch. Ein bis zwei Minuten später ist der Loot online.
+`/reload`, Logout und Spielende. Ausloggen reicht also auch. Wenige Sekunden später ist der Loot online.
 
-Es kommen nur neue und geänderte Einträge dazu, Bestand wird nicht gelöscht. Der erste Lauf meldet die vorhandenen
-Einträge einmalig als geändert, weil das Addon den Slot anders schreibt. Token ersetzen: `Loot-Sync.cmd -NewToken`.
+Es kommen nur neue und geänderte Einträge dazu. Entfernt wird nur, was im Addon nachträglich zu Disenchant und Ähnlichem wurde.
 
 ## Raidgruppen
 
-`data/raids.json` legt fest, welcher Lootmeister (Owner in RCLootCouncil) zu welcher Raidgruppe gehört
-(derzeit LC-Micky und LC-Lilly, umbenennbar im LC-Bereich). Der Wochentag spielt
+Im LC-Bereich steht, welcher Lootmeister (Owner in RCLootCouncil) zu welcher Raidgruppe gehört
+(derzeit LC-Micky und LC-Lilly, dort auch umbenennbar). Der Wochentag spielt
 keine Rolle, Zusatztage im Progress laufen also von allein richtig.
 
 Fällt der Lootmeister aus, erkennt die Seite die Raidgruppe an den Spielern. Jeder hat als Stammgruppe die, in der er an
@@ -60,9 +77,9 @@ ausblenden oder nachtragen, Raidgruppen und Lootmeister bearbeiten, Raidtage zuo
 sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 
 Hinein kommt, wer auf dem Gilden-Discord die LC-Rolle hat. Rolle entziehen sperrt den Zugang nach etwa einer Minute.
-Korrekturen liegen in `data/edits.json`, getrennt vom Addon-Bestand. Der Sync überschreibt sie nicht, und das Original
-lässt sich jederzeit wiederherstellen. Wer was geändert hat, steht mit Discord-Namen im Commit und in `edits.json`.
-**Beides ist öffentlich**, ebenso der Inhalt ausgeblendeter Vergaben.
+Korrekturen liegen getrennt vom Addon-Bestand. Der Sync überschreibt sie nicht, und das Original lässt sich jederzeit
+wiederherstellen. Wer wann was geändert hat, steht im LC-Bereich unter *Verlauf*. **Öffentlich sind** alle Vergaben,
+auch ausgeblendete, und an Korrekturen der Discord-Name. Verlauf und Sync-Schlüssel sind es nicht.
 
 ### Einrichten (einmalig)
 
@@ -79,8 +96,9 @@ Die Lootseite gibt es dort ebenfalls, die Adresse bei GitHub bleibt gültig.
    `https://<projekt>.pages.dev/api/callback` eintragen. Ein Bot ist nicht nötig.
 3. **IDs:** In Discord *Einstellungen → Erweitert → Entwicklermodus* einschalten. Rechtsklick auf den Server →
    *Server-ID kopieren*. Servereinstellungen → Rollen → Rechtsklick auf die LC-Rolle → *Rollen-ID kopieren*.
-4. **GitHub-Token:** wie beim Sync (nur `rocksolid`, nur *Contents: Read and write*), aber ein eigener. Läuft er ab,
-   schlägt das Speichern fehl und er muss ersetzt werden.
+4. **Datenbank:** [Storage & databases → D1](https://dash.cloudflare.com/?to=/:account/workers/d1) → *Create database*,
+   Name `rocksolid`. Dann im Pages-Projekt *Settings → Bindings → Add → D1 database*, Umgebung **Production**:
+   *Variable name* `DB`, Datenbank `rocksolid`.
 5. **Einstellungen:** im Cloudflare-Projekt *Settings → Variables and Secrets*, Umgebung **Production**, alle als *Secret*:
 
    | Name | Wert |
@@ -90,11 +108,26 @@ Die Lootseite gibt es dort ebenfalls, die Adresse bei GitHub bleibt gültig.
    | `DISCORD_GUILD_ID` | Server-ID |
    | `DISCORD_ROLE_ID` | Rollen-ID, mehrere mit Komma |
    | `SESSION_SECRET` | langer Zufallstext, z. B. aus einem Passwortmanager (mindestens 40 Zeichen) |
-   | `GITHUB_TOKEN` | Token aus Schritt 4 |
 
 6. *Deployments* → beim letzten Eintrag *Retry deployment*. Erst danach gelten die Einstellungen.
 
+7. `/admin.html` öffnen, anmelden, *Bestehende Daten übernehmen*. Das legt die Tabellen an, übernimmt `data/*.json` und
+   vergleicht danach jeden Eintrag. Es geht nur einmal und überschreibt nie eine gefüllte Datenbank.
+
 Fehlt etwas, nennt `/admin.html` den Namen der fehlenden Einstellung. Alle Sitzungen sofort beenden: `SESSION_SECRET` ändern.
+
+### Wiederherstellen
+
+- **Falsche Änderung:** im LC-Bereich zurücknehmen, der *Verlauf* zeigt, was passiert ist.
+- **Datenbank beschädigt:** D1 lässt sich auf jede Minute der letzten 7 Tage zurücksetzen (*Time Travel*):
+  `npx wrangler d1 time-travel restore rocksolid --timestamp=2026-12-23T20:00:00Z`
+- **Datenbank weg oder älter als 7 Tage:** neue Datenbank anlegen und verbinden (Schritte 4, 6 und 7). Sie übernimmt die letzte
+  Sicherung, ältere stehen in der Git-Historie von `data/`. Verlauf und Sync-Schlüssel sind nicht in der Sicherung,
+  Schlüssel also neu erstellen.
+
+Die Sicherung läuft unter *Actions → Datensicherung* und lässt sich dort auch von Hand starten. Schlägt sie fehl, schickt
+GitHub eine Mail. Schrumpft der Bestand um mehr als 10 %, bricht sie ab und lässt die alte stehen. GitHub schaltet sie
+nach 60 Tagen ohne Änderung im Repo ab; dann dort wieder einschalten.
 
 ### Loot von Hand importieren
 
@@ -116,7 +149,7 @@ entstehen nicht, und ältere Raids bleiben erhalten, auch wenn die Historie im A
 Die Zuordnung steht oben in `loot.js`. Loot bis 6 Uhr morgens zählt zum Raid des Vorabends.
 
 Notizen, Votes und ersetzte Ausrüstung aus dem Export werden nicht übernommen, weil
-`data/loot.json` öffentlich ist.
+der Lootstand öffentlich ist.
 
 ## Entwickeln
 
@@ -128,4 +161,7 @@ python3 -m http.server
 npm test
 ```
 
-`functions/api/[[path]].js` ist der Server des LC-Bereichs, `council.js` prüft Änderungen im Browser und auf dem Server.
+Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` samt den Einstellungen von oben als `-b NAME=wert`.
+
+`functions/api/[[path]].js` ist der Server, `store.js` die Datenbank, `council.js` prüft Änderungen im Browser und auf
+dem Server. `sync/backup.mjs` schreibt die Sicherung.

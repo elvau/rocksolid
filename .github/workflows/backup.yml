@@ -1,0 +1,26 @@
+# Sichert den Stand der Datenbank täglich nach data/*.json. Von Hand: Actions → Datensicherung → Run workflow.
+name: Datensicherung
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: backup
+jobs:
+  backup:
+    if: github.repository == 'elvau/rocksolid'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: node sync/backup.mjs
+      - name: Speichern, falls sich etwas geändert hat
+        run: |
+          git add data
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Datensicherung'
+          git push

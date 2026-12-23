@@ -136,6 +136,7 @@ dialog label{color:var(--dim);font-size:15px}
 dialog select{font-size:17px}
 dialog h2+.note{margin:0}
 dialog .row{margin-top:16px}
+.danger{margin-left:auto;color:#ffb4a0}
 .bad{color:#ffb4a0}
 .bad:empty{display:none}
 .row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}

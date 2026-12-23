@@ -136,9 +136,10 @@ test('Alle Änderungsarten kommen in der Datenbank an, auch Löschen', async () 
   assert.equal(state.edits.added['m-1797284989000'].item, 'Stab');
   assert.deepEqual(Object.keys(state.edits.awards), ['m-1797284989000']);
   assert.deepEqual(state.raids, { teams: [{ id: 'a', name: 'Neu', owners: ['L'] }], overrides: { '2026-12-21|X': 'ignore' } });
-  await save(cookie, [{ type: 'remove', id: 'm-1797284989000' }]);
+  await save(cookie, [{ type: 'remove', id: 'm-1797284989000', note: 'Doppelt' }]);
   state = await publicState();
-  assert.deepEqual(state.edits, { added: {}, awards: {} });
+  const { hidden, note, by } = state.edits.awards['m-1797284989000'];
+  assert.deepEqual([hidden, note, by], [true, 'Doppelt', 'Micky here']);
 });
 
 test('Gleichzeitiges Speichern verliert nichts', async () => {
@@ -179,6 +180,18 @@ test('Loot-Sync: neu, geändert, zu Disenchant geworden, unverändert', async ()
   assert.equal(state.edits.awards['1-0'].response, 'Minor Upgrade', 'Korrekturen des LC bleiben');
   const log = await (await call('GET', 'history', { cookie })).json();
   assert.deepEqual([log[0].name, log[0].text], ['Loot-Sync PC Micky', '0 neu, 1 geändert, 1 entfernt']);
+});
+
+test('Loot-Sync bringt Gelöschtes nicht zurück', async () => {
+  const cookie = await ready();
+  const key = await newKey(cookie);
+  await save(cookie, [{ type: 'remove', id: '1-0', note: 'Ging zum DE' }]);
+  const raw = (more) => ({ ...entry, id: '1-0', slot: 'INVTYPE_HEAD', isAwardReason: false, ...more });
+  for (const more of [{}, { player: 'C' }, { isAwardReason: true }, {}]) {
+    await send(key, [raw(more)]);
+    const { hidden, note } = (await publicState()).edits.awards['1-0'];
+    assert.deepEqual([hidden, note], [true, 'Ging zum DE']);
+  }
 });
 
 test('Sync-Schlüssel: nur Loot, nur gültig, sperrbar, nie wieder lesbar', async () => {

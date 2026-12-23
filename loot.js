@@ -136,7 +136,8 @@ export function raidDay({ date, time }) {
 // Legt die Korrekturen des Loot Council über die Daten aus dem Addon. Sie liegen getrennt
 // vom Bestand, damit der nächste Sync sie nicht überschreibt:
 //   added:  { id: Vergabe }   von Hand nachgetragen
-//   awards: { id: { player, class, response, slot, raid, hidden, note, by, at } }   nur geänderte Felder und Kommentar
+//   awards: { id: { player, class, response, slot, raid, hidden, note, by, at } }   nur geänderte Felder und Kommentar,
+//           hidden = vom LC gelöscht
 export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidden = false } = {}) {
   return [...entries, ...Object.values(added)]
     .map((entry) => {

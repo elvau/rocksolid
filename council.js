@@ -29,12 +29,11 @@ const FIELDS = {
   response: (v) => (kindOf({ response: text(v, 'Antwort') }) ? v.trim() : fail('Antwort ist ungültig.')),
   slot: (v) => oneOf(v, SLOTS, 'Slot'),
   raid: (v, raids) => oneOf(v, raids.teams.map((team) => team.id), 'Raidgruppe'),
-  hidden: (v) => (v === true ? true : fail('Ungültiger Wert für Ausblenden.')),
 };
 
 const OPS = {
   // Korrektur einer Vergabe, immer mit Kommentar. patch enthält nur Abweichungen vom Original.
-  // Beides leer = Original wiederherstellen.
+  // Beides leer = Original wiederherstellen. Eine gelöschte Vergabe ist danach wieder da.
   award(state, { id, patch, note }, stamp) {
     validId(id);
     const original = state.loot.find((entry) => entry.id === id) ?? state.edits.added[id] ?? fail('Unbekannte Vergabe.');
@@ -45,13 +44,14 @@ const OPS = {
       if (value !== original[key]) clean[key] = value;
     }
     const what = `${original.item} (${clean.player ?? original.player})`;
+    const action = state.edits.awards[id]?.hidden ? 'wiederhergestellt' : Object.keys(clean).length ? 'geändert' : 'kommentiert';
     if (!Object.keys(clean).length && !note) {
       delete state.edits.awards[id];
       return `${what} zurückgesetzt`;
     }
     state.edits.awards[id] = { ...clean, note: comment(note), ...stamp };
-    const changes = Object.keys(clean).map((key) => ({ raid: 'Raidgruppe', hidden: 'ausgeblendet' }[key] ?? `${original[key]} zu ${clean[key]}`));
-    return `${what} ${changes.length ? `geändert, ${changes.join(', ')}` : 'kommentiert'}: ${state.edits.awards[id].note}`;
+    const changes = Object.keys(clean).map((key) => (key === 'raid' ? 'Raidgruppe' : `${original[key]} zu ${clean[key]}`));
+    return `${what} ${[action, ...changes].join(', ')}: ${state.edits.awards[id].note}`;
   },
 
   add(state, { id, entry, note }, stamp) {
@@ -78,13 +78,14 @@ const OPS = {
     return `${state.edits.added[id].item} (${state.edits.added[id].player}) nachgetragen: ${state.edits.awards[id].note}`;
   },
 
-  // Nur von Hand Nachgetragenes lässt sich löschen. Alles aus dem Addon wird ausgeblendet.
-  remove(state, { id }) {
-    const entry = state.edits.added[validId(id)];
-    if (!entry) return 'Bereits gelöscht';
-    delete state.edits.added[id];
-    delete state.edits.awards[id];
-    return `${entry.item} (${entry.player}) gelöscht`;
+  // Löschen ist ein Vermerk (hidden) bei den Korrekturen, der Datensatz selbst bleibt. Im Addon steht die Vergabe
+  // ja weiterhin, ohne den Vermerk brächte der nächste Sync sie zurück. So lässt sie sich auch wiederherstellen.
+  remove(state, { id, note }, stamp) {
+    validId(id);
+    const original = state.loot.find((entry) => entry.id === id) ?? state.edits.added[id] ?? fail('Unbekannte Vergabe.');
+    const edit = state.edits.awards[id];
+    state.edits.awards[id] = { ...edit, hidden: true, note: comment(note), ...stamp };
+    return `${original.item} (${edit?.player ?? original.player}) gelöscht: ${state.edits.awards[id].note}`;
   },
 
   // Ein Raidtag eines Lootmeisters gehört zu einem Raid. Leer = wieder automatisch.

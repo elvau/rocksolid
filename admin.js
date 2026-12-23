@@ -11,7 +11,7 @@ const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'ein
 let base; // Stand auf dem Server
 let ops = []; // noch nicht gespeicherte Änderungen
 let state; // base + ops
-let awards = []; // alle Vergaben mit Korrekturen und Raid, auch ausgeblendete
+let awards = []; // alle Vergaben mit Korrekturen und Raid, auch gelöschte
 let limit = PAGE;
 
 const teamName = (id) => state.raids.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
@@ -36,7 +36,7 @@ function loadDraft() {
 function recompute() {
   state = ops.length ? applyOps(base, ops, { by: '', at: '' }).state : base;
   const all = applyEdits(state.loot, state.edits, { keepHidden: true });
-  // Ausgeblendetes zählt für die Raid-Erkennung nicht mit, so wie auf der Lootseite.
+  // Gelöschtes zählt für die Raid-Erkennung nicht mit, so wie auf der Lootseite.
   const visible = assignRaids(all.filter((entry) => !entry.hidden), state.raids);
   const raidOf = new Map(visible.entries.map((entry) => [entry.id, entry.raid]));
   awards = all.map((entry) => ({ ...entry, raid: raidOf.get(entry.id) ?? '', foreign: !entry.hidden && !raidOf.has(entry.id) }));
@@ -66,7 +66,7 @@ function render(groups) {
 function renderAwards() {
   const text = $('f-text').value.trim().toLocaleLowerCase('de');
   const show = {
-    '': () => true, other: (e) => !e.hidden && kindOf(e) === 'other', edited: (e) => e.edited || e.manual, hidden: (e) => e.hidden || e.foreign,
+    '': (e) => !e.hidden, other: (e) => !e.hidden && kindOf(e) === 'other', edited: (e) => !e.hidden && (e.edited || e.manual), hidden: (e) => e.hidden, foreign: (e) => e.foreign,
   }[$('f-state').value];
   const list = awards.filter((entry) => show(entry) &&
     (!$('f-raid').value || entry.raid === ($('f-raid').value === 'offen' ? '' : $('f-raid').value)) &&

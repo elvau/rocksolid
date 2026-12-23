@@ -17,7 +17,7 @@ export function changeBadge(entry, state) {
     was.length ? `Vorher: ${was.join(', ')}` : '',
     [by, at && day(at.slice(0, 10), { day: '2-digit', month: '2-digit', year: 'numeric' })].filter(Boolean).join(', '),
   ].filter(Boolean);
-  const label = entry.hidden ? 'ausgeblendet' : entry.manual ? 'nachgetragen' : was.length || !note ? 'vom LC angepasst' : 'LC-Kommentar';
+  const label = entry.hidden ? 'gelöscht' : entry.manual ? 'nachgetragen' : was.length || !note ? 'vom LC angepasst' : 'LC-Kommentar';
   const el = h('button', { type: 'button', class: 'changed', 'aria-label': `${label}: ${lines.join('. ')}` }, label);
   el.lines = lines;
   return el;
@@ -59,10 +59,9 @@ const DIALOG = `
     <label class="wide">Kommentar, auf der Lootseite für alle sichtbar
       <input id="e-note" maxlength="200" required autocomplete="off" placeholder="z. B. Def-Item, ist aber Main Retri"></label>
   </div>
-  <label class="check" id="hidden-row"><input id="e-hidden" type="checkbox"> Auf der Lootseite ausblenden</label>
   <p id="edit-msg" class="bad" role="status"></p>
   <div class="row"><button id="edit-save" class="primary"></button><button type="button" id="edit-reset">Original wiederherstellen</button>
-    <button type="button" id="edit-delete">Löschen</button><button type="button" id="edit-close">Abbrechen</button></div>
+    <button type="button" id="edit-close">Abbrechen</button><button type="button" id="edit-delete" class="danger">Löschen</button></div>
 </form>
 <datalist id="player-names"></datalist><datalist id="bosses"></datalist><datalist id="instance-names"></datalist>`;
 
@@ -72,7 +71,6 @@ export function createEditor({ source, submit, action }) {
   const dialog = h('dialog', { id: 'edit', 'aria-labelledby': 'edit-title' });
   dialog.innerHTML = DIALOG; // fester Text, keine Daten
   document.body.append(dialog);
-  $('edit-save').textContent = action;
   let editing = null;
 
   function open(entry, preset = {}) {
@@ -90,9 +88,9 @@ export function createEditor({ source, submit, action }) {
     $('edit-info').textContent = entry && !manual
       ? `${day(entry.date)}${entry.time ? `, ${entry.time} Uhr` : ''} · ${entry.boss} · im Addon: ${before.player}, ${before.response}` : '';
     $('manual-fields').hidden = !manual;
-    $('hidden-row').hidden = manual;
-    $('edit-reset').hidden = manual || !entry.edited;
-    $('edit-delete').hidden = !manual || !entry;
+    $('edit-save').textContent = entry?.hidden ? 'Wiederherstellen' : action;
+    $('edit-reset').hidden = manual || !entry.edited || entry.hidden;
+    $('edit-delete').hidden = !entry || entry.hidden;
     $('edit-msg').textContent = '';
 
     const names = (id, key) => $(id).replaceChildren(...options([...new Set(awards.map((e) => e[key]))].filter(Boolean).sort().map((v) => [v])));
@@ -106,8 +104,7 @@ export function createEditor({ source, submit, action }) {
     for (const key of ['player', 'class', 'response', 'slot', 'item', 'itemID', 'date', 'boss', 'instance']) $(`e-${key}`).value = value[key] ?? '';
     $('e-raid').value = manual ? value.raid : (edit?.raid ?? '');
     if ($('e-raid').selectedIndex < 0) $('e-raid').selectedIndex = 0;
-    $('e-note').value = edit?.note ?? '';
-    $('e-hidden').checked = Boolean(entry?.hidden);
+    $('e-note').value = entry?.hidden ? '' : edit?.note ?? '';
     $('e-item').required = $('e-date').required = $('e-instance').required = manual;
     dialog.showModal();
     if (entry) $('e-response').focus();
@@ -139,11 +136,13 @@ export function createEditor({ source, submit, action }) {
     if (editing.manual) {
       finish({ type: 'add', id: editing.id, note, entry: { ...fields, ...pick('item', 'itemID', 'date', 'boss', 'instance', 'raid') } });
     } else {
-      finish({ type: 'award', id: editing.id, note, patch: { ...fields, ...(value('raid') && { raid: value('raid') }), ...($('e-hidden').checked && { hidden: true }) } });
+      finish({ type: 'award', id: editing.id, note, patch: { ...fields, ...(value('raid') && { raid: value('raid') }) } });
     }
   });
   $('edit-reset').addEventListener('click', () => finish({ type: 'award', id: editing.id, patch: {} }));
-  $('edit-delete').addEventListener('click', () => finish({ type: 'remove', id: editing.id }));
+  $('edit-delete').addEventListener('click', () => {
+    if ($('e-note').reportValidity()) finish({ type: 'remove', id: editing.id, note: $('e-note').value.trim() });
+  });
   $('edit-close').addEventListener('click', () => dialog.close());
   // Die Liste wurde neu aufgebaut, sonst ginge der Tastaturfokus verloren.
   dialog.addEventListener('close', () => document.querySelector(`[data-edit="${editing.id}"]`)?.focus({ preventScroll: true }));

@@ -70,6 +70,15 @@ die Seite.
 Setteile haben im Spiel keinen Slot. Die Liste `TOKEN_SLOTS` in `loot.js` ist deshalb bei neuen Instanzen zu ergänzen,
 sonst steht dort „Sonstiges“.
 
+## Anmelden und direkt bearbeiten
+
+Oben auf der Lootseite kann sich jeder vom Gilden-Discord anmelden. Mit der LC-Rolle erscheint an jeder Vergabe
+**Bearbeiten**, in der aufgeklappten Spielerzeile und unter *Loot nach Raidtag*. Gespeichert wird sofort. Ohne die Rolle
+ändert die Anmeldung an der Ansicht nichts. Bei GitHub Pages führt der Knopf auf die Cloudflare-Adresse, nur dort gibt es eine Anmeldung.
+
+Jede Korrektur und jeder Nachtrag braucht einen Kommentar. Er steht an der Vergabe hinter „vom LC angepasst“ und
+erscheint beim Darüberfahren oder Antippen, zusammen mit dem alten Wert, Name und Datum. Er ist öffentlich.
+
 ## LC-Bereich
 
 Unter <https://rocksolid-byd.pages.dev/admin.html> passt das Loot Council alles an: Spieler, Antwort, Slot und Raidgruppe einer Vergabe ändern, Vergaben
@@ -79,7 +88,7 @@ sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 Hinein kommt, wer auf dem Gilden-Discord die LC-Rolle hat. Rolle entziehen sperrt den Zugang nach etwa einer Minute.
 Korrekturen liegen getrennt vom Addon-Bestand. Der Sync überschreibt sie nicht, und das Original lässt sich jederzeit
 wiederherstellen. Wer wann was geändert hat, steht im LC-Bereich unter *Verlauf*. **Öffentlich sind** alle Vergaben,
-auch ausgeblendete, und an Korrekturen der Discord-Name. Verlauf und Sync-Schlüssel sind es nicht.
+auch ausgeblendete, und an Korrekturen der Kommentar und der Discord-Name. Verlauf und Sync-Schlüssel sind es nicht.
 
 ### Einrichten (einmalig)
 
@@ -164,4 +173,4 @@ npm test
 Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` samt den Einstellungen von oben als `-b NAME=wert`.
 
 `functions/api/[[path]].js` ist der Server, `store.js` die Datenbank, `council.js` prüft Änderungen im Browser und auf
-dem Server. `sync/backup.mjs` schreibt die Sicherung.
+dem Server. `edit.js` ist der Bearbeiten-Dialog für Lootseite und LC-Bereich. `sync/backup.mjs` schreibt die Sicherung.

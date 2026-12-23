@@ -25,6 +25,8 @@ header .wrap{position:relative;padding-block:clamp(40px,7vw,84px) clamp(56px,7vw
 header p{margin:10px 0 0;font-size:19px;text-shadow:0 1px 6px #123}
 header h1{text-shadow:0 2px 10px #123}
 
+#account{position:absolute;top:18px;right:max(16px,4vw);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:flex-end;text-shadow:0 1px 6px #123}
+
 section{padding-block:36px 12px}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select,input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--raise);padding:0 14px}
@@ -112,6 +114,12 @@ td.zero,td.muted{color:var(--dim)}
 .boss small{color:var(--dim);font-size:15px;white-space:nowrap}
 .boss b{color:var(--c);font-weight:500;text-align:right}
 
+/* Hinweis auf eine LC-Änderung, zeigt den Kommentar. */
+.changed{min-height:0;padding:0;border:0;border-bottom:1px dotted;border-radius:0;background:none;color:var(--link);font-size:15px;line-height:1.3;white-space:nowrap;cursor:help}
+.edit{min-height:32px;padding:0 10px;font-size:15px}
+.items li:has(.edit){grid-template-columns:20px 100px minmax(0,1.2fr) minmax(0,1.3fr) 76px auto}
+.boss li:has(.edit){grid-template-columns:13px minmax(0,1fr) auto 38px}
+
 footer{margin-top:40px;background:#0c1b1b}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:22px;color:var(--dim)}
 footer p{margin:0}
@@ -121,9 +129,18 @@ dialog::backdrop{background:#071111cc}
 dialog label{display:block;margin-top:12px}
 dialog .check{display:flex;gap:10px;align-items:center;min-height:44px}
 dialog .check input{width:20px;height:20px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 16px}
+.fields .wide{grid-column:1/-1}
+.fields input{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font-size:17px}
+dialog label{color:var(--dim);font-size:15px}
+dialog select{font-size:17px}
+dialog h2+.note{margin:0}
+dialog .row{margin-top:16px}
+.bad{color:#ffb4a0}
+.bad:empty{display:none}
 .row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
-#tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;padding:7px 11px;border-radius:6px;background:#050d0d;border:1px solid var(--line);line-height:1.3}
-#tip small{display:block;color:var(--dim);font-size:15px}
+#tip,.tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;padding:7px 11px;border-radius:6px;background:#050d0d;border:1px solid var(--line);line-height:1.3}
+#tip small,.tip small{display:block;color:var(--dim);font-size:15px}
 [hidden]{display:none!important}
 
 @media(max-width:760px){
@@ -140,7 +157,9 @@ dialog .check input{width:20px;height:20px}
   .row-player .c-pips{grid-column:1/-1;order:9;padding:2px 0 8px 17px}
   .detail,.detail td{display:block}
   .detail td{padding:4px 8px 14px 17px}
-  .items li{grid-template-columns:20px minmax(0,1fr) auto}
+  .items li,.items li:has(.edit){grid-template-columns:20px minmax(0,1fr) auto}
+  .items .edit{order:5;grid-column:2;justify-self:start}
+  #account{position:static;justify-content:flex-start;margin-top:16px}
   .items .boss-name{order:4;grid-column:2/-1}
   .items .slot{order:3;grid-column:2/-1;margin-bottom:-4px}
   .day{grid-template-columns:minmax(0,1fr)}

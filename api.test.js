@@ -84,7 +84,7 @@ async function ready() {
 }
 const publicState = async () => (await call('GET', 'loot')).json();
 const save = (cookie, ops) => call('POST', 'save', { cookie, body: { ops } });
-const ops = [{ type: 'award', id: '1-0', patch: { response: 'BiS' } }];
+const ops = [{ type: 'award', id: '1-0', patch: { response: 'BiS' }, note: 'Grund' }];
 async function newKey(cookie, name = 'PC Micky') {
   return (await (await call('POST', 'keys', { cookie, body: { name } })).json()).key;
 }
@@ -117,7 +117,7 @@ test('Mit LC-Rolle: anmelden, laden, speichern, Verlauf', async () => {
   assert.equal((await saved.json()).edits.awards['1-0'].by, 'Micky here');
   assert.equal((await publicState()).edits.awards['1-0'].response, 'BiS');
   assert.deepEqual((await (await call('GET', 'history', { cookie })).json()).map((row) => [row.name, row.text]), [
-    ['Micky here', 'Ding (A) geändert'],
+    ['Micky here', 'Ding (A) geändert, Major Upgrade zu BiS: Grund'],
     ['Micky here', 'Datenbank eingerichtet: Vergaben 1, Korrekturen 1, Raidgruppen 1'],
   ]);
 });
@@ -126,7 +126,7 @@ test('Alle Änderungsarten kommen in der Datenbank an, auch Löschen', async () 
   const cookie = await ready();
   const manual = { player: 'B', class: 'PRIEST', date: '2026-12-21', itemID: 5, item: 'Stab', response: 'BiS', slot: 'Zweihand', raid: 'a' };
   await save(cookie, [
-    { type: 'add', id: 'm-1797284989000', entry: manual },
+    { type: 'add', id: 'm-1797284989000', entry: manual, note: 'Vergessen' },
     { type: 'award', id: '1-0', patch: {} },
     { type: 'group', key: '2026-12-20|L', raid: '' },
     { type: 'group', key: '2026-12-21|X', raid: 'ignore' },
@@ -202,13 +202,42 @@ test('Sync-Schlüssel: nur Loot, nur gültig, sperrbar, nie wieder lesbar', asyn
   assert.equal((await send(key, [entry])).status, 401);
 });
 
-test('Ohne Rolle oder ohne Mitgliedschaft gibt es keine Sitzung', async () => {
-  for (const value of [['andere'], [], null]) {
+test('Ohne LC-Rolle: anmelden ja, ändern nein', async () => {
+  await ready();
+  for (const value of [['andere'], []]) {
     roles = value;
-    const { cookie, done } = await signIn();
-    assert.equal(done.headers.get('location'), '/admin.html#keine-rolle');
-    assert.equal(cookie, undefined);
+    const { cookie } = await signIn();
+    assert.deepEqual(await (await call('GET', 'me', { cookie })).json(), { name: 'Micky here', council: false });
+    for (const [method, path] of [['GET', 'data'], ['GET', 'keys'], ['GET', 'history'], ['POST', 'save'], ['POST', 'keys'], ['POST', 'revoke'], ['POST', 'setup']]) {
+      assert.equal((await call(method, path, { cookie, ...(method === 'POST' && { body: { ops } }) })).status, 403, path);
+    }
   }
+  assert.equal((await publicState()).edits.awards['1-0'].response, 'Minor Upgrade');
+});
+
+test('Nicht auf dem Gilden-Discord: keine Sitzung', async () => {
+  roles = null;
+  const { cookie, done } = await signIn();
+  assert.equal(done.headers.get('location'), '/admin.html#kein-mitglied');
+  assert.equal(cookie, undefined);
+});
+
+test('Anmeldung führt auf die Seite zurück, von der sie kam, und nirgends sonst hin', async () => {
+  const from = async (query) => {
+    const state = new URL((await call('GET', `login${query}`)).headers.get('location')).searchParams.get('state');
+    return (await call('GET', `callback?code=c&state=${state}`, { cookie: `__Host-state=${state}` })).headers.get('location');
+  };
+  assert.equal(await from('?seite=loot'), '/');
+  assert.equal(await from(''), '/admin.html');
+  assert.equal(await from('?seite=https://evil.example'), '/admin.html');
+  roles = null;
+  assert.equal(await from('?seite=loot'), '/?login=kein-mitglied');
+});
+
+test('Wer bin ich', async () => {
+  assert.equal(await (await call('GET', 'me')).json(), null);
+  const { cookie } = await signIn();
+  assert.deepEqual(await (await call('GET', 'me', { cookie })).json(), { name: 'Micky here', council: true });
 });
 
 test('Entzogene Rolle sperrt die laufende Sitzung', async (t) => {

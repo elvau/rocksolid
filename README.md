@@ -64,7 +64,7 @@ in der Adresse (`mi-so`, `do-so`) ändert sich beim Umbenennen nicht, alte Links
 
 Für jede Instanz, die im Loot vorkommt, entsteht oben auf der Lootseite von allein ein Block. Gezählt und sortiert
 wird nur innerhalb der gewählten Instanz, Onyxia verfälscht also nicht die Zahlen aus Hyjal. **Alle Raids** zählt
-alles zusammen. Zuerst steht die Instanz, in der in den letzten vier Wochen am meisten verteilt wurde. Mit ihr öffnet
+alles zusammen und steht ganz links. Danach kommt zuerst die Instanz, in der in den letzten vier Wochen am meisten verteilt wurde. Mit ihr öffnet
 die Seite.
 
 Setteile haben im Spiel keinen Slot. Die Liste `TOKEN_SLOTS` in `loot.js` ist deshalb bei neuen Instanzen zu ergänzen,

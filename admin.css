@@ -26,12 +26,7 @@ section #count{margin-top:18px}
 #groups small{display:block}
 #groups .open b::after{content:" (offen)";color:#ffb4a0}
 #teams li{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;align-items:end}
-#teams-form,#instance-list{margin-bottom:36px}
-#instance-list{padding:0;list-style:none}
-#instance-list li{border-top:1px solid var(--line)}
-#instance-list label{display:flex;gap:12px;align-items:center;min-height:48px;color:var(--ink);font-size:17px}
-#instance-list input{width:20px;height:20px}
-#instance-list small{color:var(--dim)}
+#teams-form{margin-bottom:36px}
 #teams-form>.row{margin-top:14px}
 label{color:var(--dim);font-size:15px}
 input:not([type=checkbox],[type=file]){display:block;width:100%;min-height:44px;margin-top:4px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font-size:17px}

@@ -21,7 +21,7 @@ const FIELDS = {
   class: (v) => oneOf(v, CLASSES, 'Klasse'),
   response: (v) => (kindOf({ response: text(v, 'Antwort') }) ? v.trim() : fail('Antwort ist ungültig.')),
   slot: (v) => oneOf(v, SLOTS, 'Slot'),
-  raid: (v, raids) => oneOf(v, raids.teams.map((team) => team.id), 'Raid'),
+  raid: (v, raids) => oneOf(v, raids.teams.map((team) => team.id), 'Raidgruppe'),
   hidden: (v) => (v === true ? true : fail('Ungültiger Wert für Ausblenden.')),
 };
 
@@ -77,32 +77,24 @@ const OPS = {
   // Ein Raidtag eines Lootmeisters gehört zu einem Raid. Leer = wieder automatisch.
   group(state, { key, raid }) {
     if (!/^\d{4}-\d\d-\d\d\|[^\p{Cc}<>]{1,60}$/u.test(key)) fail('Raidtag ist ungültig.');
-    if (raid) state.raids.overrides[key] = oneOf(raid, ['ignore', ...state.raids.teams.map((team) => team.id)], 'Raid');
+    if (raid) state.raids.overrides[key] = oneOf(raid, ['ignore', ...state.raids.teams.map((team) => team.id)], 'Raidgruppe');
     else delete state.raids.overrides[key];
     return `Raidtag ${key.replace('|', ', ')} zugeordnet`;
   },
 
-  // Loot aus dieser Instanz bleibt sichtbar, zählt aber nicht (extra) oder wieder normal.
-  instance(state, { name, extra }) {
-    text(name, 'Instanz');
-    const others = state.raids.extra.filter((other) => other !== name);
-    state.raids.extra = extra === true ? [...others, name].sort() : others;
-    return `${name} ${extra === true ? 'zählt nicht mehr' : 'zählt wieder'}`;
-  },
-
   teams(state, { teams }) {
-    if (!Array.isArray(teams) || !teams.length || teams.length > 6) fail('Es braucht einen bis sechs Raids.');
+    if (!Array.isArray(teams) || !teams.length || teams.length > 6) fail('Es braucht eine bis sechs Raidgruppen.');
     const clean = teams.map((team) => ({
-      id: /^[a-z0-9-]{1,30}$/.test(team?.id) && !RESERVED.includes(team.id) ? team.id : fail('Raid-Kürzel ist ungültig.'),
-      name: text(team.name, 'Raidname', 40),
+      id: /^[a-z0-9-]{1,30}$/.test(team?.id) && !RESERVED.includes(team.id) ? team.id : fail('Raidgruppen-Kürzel ist ungültig.'),
+      name: text(team.name, 'Name der Raidgruppe', 40),
       owners: Array.isArray(team.owners) && team.owners.length <= 10
         ? team.owners.map((owner) => text(owner, 'Lootmeister', 60)) : fail('Lootmeister sind ungültig.'),
     }));
     const unique = (list) => new Set(list).size === list.length;
-    if (!unique(clean.map((team) => team.id))) fail('Zwei Raids haben dasselbe Kürzel.');
-    if (!unique(clean.flatMap((team) => team.owners))) fail('Ein Lootmeister kann nur einem Raid fest zugeordnet sein.');
+    if (!unique(clean.map((team) => team.id))) fail('Zwei Raidgruppen haben dasselbe Kürzel.');
+    if (!unique(clean.flatMap((team) => team.owners))) fail('Ein Lootmeister kann nur einer Raidgruppe fest zugeordnet sein.');
     state.raids.teams = clean;
-    return 'Raids angepasst';
+    return 'Raidgruppen angepasst';
   },
 
   import(state, { list }) {
@@ -125,7 +117,7 @@ export function normalize({ loot, edits, raids }) {
   return {
     loot,
     edits: { added: edits?.added ?? {}, awards: edits?.awards ?? {} },
-    raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {}, extra: raids?.extra ?? [] },
+    raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {} },
   };
 }
 

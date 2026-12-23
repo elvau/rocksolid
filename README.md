@@ -30,21 +30,33 @@ im Council das laufen hat. Mehrere gleichzeitig stören sich nicht.
 Es kommen nur neue und geänderte Einträge dazu, Bestand wird nicht gelöscht. Der erste Lauf meldet die vorhandenen
 Einträge einmalig als geändert, weil das Addon den Slot anders schreibt. Token ersetzen: `Loot-Sync.cmd -NewToken`.
 
-## Zwei Raids
+## Raidgruppen
 
-`data/raids.json` legt fest, welcher Lootmeister (Owner in RCLootCouncil) zu welchem Raid gehört. Der Wochentag spielt
+`data/raids.json` legt fest, welcher Lootmeister (Owner in RCLootCouncil) zu welcher Raidgruppe gehört
+(derzeit LC-Micky und LC-Lilly, umbenennbar im LC-Bereich). Der Wochentag spielt
 keine Rolle, Zusatztage im Progress laufen also von allein richtig.
 
-Fällt der Lootmeister aus, erkennt die Seite den Raid an den Spielern. Jeder hat als Stammraid den, in dem er an
+Fällt der Lootmeister aus, erkennt die Seite die Raidgruppe an den Spielern. Jeder hat als Stammgruppe die, in der er an
 den meisten Raidtagen Loot bekommen hat; gelegentliches Aushelfen ändert daran nichts. Mindestens zwei Gewinner müssen
-denselben Stammraid haben, und doppelt so viele wie aus dem anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
+dieselbe Stammgruppe haben, und doppelt so viele wie aus der anderen. Ist es nicht eindeutig, steht der Loot unter „Nicht zugeordnet“.
 Im LC-Bereich lässt sich jeder Raidtag von Hand festlegen oder ausblenden, etwa bei Raids mit einer fremden Gilde.
-Links wie `…/rocksolid/#do-so` öffnen direkt einen Raid.
+Links wie `…/rocksolid/#do-so` öffnen direkt eine Raidgruppe, `#do-so/onyxias-lair` zusätzlich eine Instanz. Das Kürzel
+in der Adresse (`mi-so`, `do-so`) ändert sich beim Umbenennen nicht, alte Links gehen weiter.
+
+## Instanzen
+
+Für jede Instanz, die im Loot vorkommt, entsteht oben auf der Lootseite von allein ein Block. Gezählt und sortiert
+wird nur innerhalb der gewählten Instanz, Onyxia verfälscht also nicht die Zahlen aus Hyjal. **Alle Raids** zählt
+alles zusammen. Zuerst steht die Instanz, in der in den letzten vier Wochen am meisten verteilt wurde. Mit ihr öffnet
+die Seite.
+
+Setteile haben im Spiel keinen Slot. Die Liste `TOKEN_SLOTS` in `loot.js` ist deshalb bei neuen Instanzen zu ergänzen,
+sonst steht dort „Sonstiges“.
 
 ## LC-Bereich
 
-Unter <https://rocksolid-byd.pages.dev/admin.html> passt das Loot Council alles an: Spieler, Antwort, Slot und Raid einer Vergabe ändern, Vergaben
-ausblenden oder nachtragen, Raids und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
+Unter <https://rocksolid-byd.pages.dev/admin.html> passt das Loot Council alles an: Spieler, Antwort, Slot und Raidgruppe einer Vergabe ändern, Vergaben
+ausblenden oder nachtragen, Raidgruppen und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
 sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 
 Hinein kommt, wer auf dem Gilden-Discord die LC-Rolle hat. Rolle entziehen sperrt den Zugang nach etwa einer Minute.
@@ -98,12 +110,8 @@ entstehen nicht, und ältere Raids bleiben erhalten, auch wenn die Historie im A
 | Major Upgrade | Major | ja |
 | Minor Upgrade | Minor | ja |
 | Offspec/PVP | Offspec | nein |
-| Major/Minor/BiS aus einer Zusatzloot-Instanz | Zusatz | nein |
 | Alles andere, z. B. „Offline or RCLootCouncil not installed“ | Sonstige | nein |
 | Disenchant, Vendor, Bank, Pass und alle „Award Reasons“ | wird entfernt | – |
-
-Zusatzloot-Instanzen sind solche, in denen gerollt statt per LC verteilt wird, derzeit Onyxia. Das LC stellt sie im
-LC-Bereich unter **Raids** ein, gespeichert als `extra` in `data/raids.json`.
 
 Die Zuordnung steht oben in `loot.js`. Loot bis 6 Uhr morgens zählt zum Raid des Vorabends.
 

@@ -1,6 +1,6 @@
 // Gemeinsame Bausteine für Lootseite und LC-Bereich.
 
-export const KIND_LABEL = { bis: 'BiS', major: 'Major', minor: 'Minor', off: 'Offspec/PVP', extra: 'Zusatzloot', other: 'Sonstige' };
+export const KIND_LABEL = { bis: 'BiS', major: 'Major', minor: 'Minor', off: 'Offspec/PVP', other: 'Sonstige' };
 export const KIND_ORDER = Object.keys(KIND_LABEL);
 export const CLASSES = {
   DRUID: ['Druide', '#ff8a2b'], HUNTER: ['Jäger', '#aad372'], MAGE: ['Magier', '#3fc7eb'],

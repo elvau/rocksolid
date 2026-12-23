@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignRaids, byPlayer, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
+import { assignRaids, byPlayer, instances, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
 
 const award = (over) => ({
   id: '1-1', player: 'A', class: 'MAGE', date: '2026/12/20', time: '21:00:00', itemID: 1,
@@ -108,4 +108,13 @@ test('Unklare Vertretung bleibt offen und lässt sich von Hand zuordnen oder aus
 test('Persönlicher Loot ohne Lootmeister folgt dem einzigen Raid des Tages', () => {
   const { of } = raids([['2026/12/13', 'LeadA', 'P9'], ['2026/12/13', 'X', 'X'], ['2026/12/13', 'Y', 'Y']]);
   assert.equal(of['2026-12-13|*'], 'a:only');
+});
+
+test('Instanzen: Raidgröße egal, aktuell wichtigste zuerst', () => {
+  const list = (n, instance, date) => Array.from({ length: n }, () => ({ instance, date, time: '21:00' }));
+  assert.deepEqual(instances([
+    ...list(9, 'Alt (40)', '2026-10-01'), ...list(3, 'Neu (20)', '2026-12-20'), ...list(1, 'Neu', '2026-12-16'),
+    ...list(2, "Onyxia's Lair (40)", '2026-12-20'), ...list(1, '', '2026-12-20'),
+  ]), ['Neu', "Onyxia's Lair", 'Ohne Instanz', 'Alt']);
+  assert.deepEqual(instances([]), []);
 });

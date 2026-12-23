@@ -1,22 +1,7 @@
 {
   "teams": [
-    {
-      "id": "mi-so",
-      "name": "Mi + So",
-      "owners": [
-        "Micky Kitty"
-      ]
-    },
-    {
-      "id": "do-so",
-      "name": "Do + So",
-      "owners": [
-        "Lilly Eiko"
-      ]
-    }
+    { "id": "mi-so", "name": "LC-Micky", "owners": ["Micky Kitty"] },
+    { "id": "do-so", "name": "LC-Lilly", "owners": ["Lilly Eiko"] }
   ],
-  "overrides": {},
-  "extra": [
-    "Onyxia's Lair"
-  ]
+  "overrides": {}
 }

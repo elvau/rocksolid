@@ -1,11 +1,11 @@
 import { CLASSES as CLASS_KEYS, RESPONSES, applyOps } from './council.js';
-import { SLOTS, applyEdits, assignRaids, instanceName, kindOf, parse, raidDay } from './loot.js';
+import { SLOTS, applyEdits, assignRaids, kindOf, parse, raidDay } from './loot.js';
 import { $, classColor, className, day, fillSelect, h, itemLink, pip, plural } from './ui.js';
 
 const LC_SITE = 'https://rocksolid-byd.pages.dev'; // nur hier läuft der Server
 const PAGE = 60;
 const DRAFT = 'lc-entwurf';
-const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'einziger Raid an dem Tag', manual: 'vom LC festgelegt' };
+const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'einzige Raidgruppe an dem Tag', manual: 'vom LC festgelegt' };
 
 let base; // Stand auf dem Server
 let ops = []; // noch nicht gespeicherte Änderungen
@@ -39,7 +39,7 @@ function recompute() {
   // Ausgeblendetes zählt für die Raid-Erkennung nicht mit, so wie auf der Lootseite.
   const visible = assignRaids(all.filter((entry) => !entry.hidden), state.raids);
   const raidOf = new Map(visible.entries.map((entry) => [entry.id, entry.raid]));
-  awards = all.map((entry) => ({ ...entry, raid: raidOf.get(entry.id) ?? '', foreign: !entry.hidden && !raidOf.has(entry.id), extra: state.raids.extra.includes(instanceName(entry)) }));
+  awards = all.map((entry) => ({ ...entry, raid: raidOf.get(entry.id) ?? '', foreign: !entry.hidden && !raidOf.has(entry.id) }));
   render(visible.groups);
 }
 
@@ -62,7 +62,6 @@ function render(groups) {
   list('instances', (e) => e.instance);
   renderAwards();
   renderTeams(state.raids.teams);
-  renderInstances();
   renderGroups(groups);
   $('pending').hidden = !ops.length;
   $('pending-text').textContent = `${plural(ops.length, 'Änderung', 'Änderungen')} noch nicht gespeichert`;
@@ -102,7 +101,7 @@ function openEdit(entry) {
   editing = entry ? { id: entry.id, manual } : { id: `m-${Date.now()}`, manual, isNew: true };
   const value = entry ?? {
     player: '', class: 'DRUID', response: 'Major Upgrade', slot: 'Kopf', date: $('f-day').value || (awards[0] ? raidDay(awards[0]) : ''),
-    raid: $('f-raid').value, item: '', itemID: '', boss: '', instance: '',
+    raid: $('f-raid').value, item: '', itemID: '', boss: '', instance: awards[0]?.instance ?? '',
   };
   const before = entry && original(entry.id);
 
@@ -123,7 +122,7 @@ function openEdit(entry) {
   $('e-raid').value = manual ? value.raid : (state.edits.awards[entry.id]?.raid ?? '');
   if ($('e-raid').selectedIndex < 0) $('e-raid').selectedIndex = 0;
   $('e-hidden').checked = Boolean(entry?.hidden);
-  $('e-item').required = $('e-date').required = manual;
+  $('e-item').required = $('e-date').required = $('e-instance').required = manual;
   $('edit').showModal();
 }
 
@@ -191,17 +190,6 @@ $('teams-form').addEventListener('submit', (event) => {
   }
 });
 
-function renderInstances() {
-  const names = [...new Set([...awards.map(instanceName), ...state.raids.extra])].filter(Boolean).sort();
-  $('instance-list').replaceChildren(...names.map((name) => {
-    const box = h('input', { type: 'checkbox' });
-    box.checked = !state.raids.extra.includes(name);
-    box.addEventListener('change', () => addOp({ type: 'instance', name, extra: !box.checked }));
-    const count = awards.filter((entry) => instanceName(entry) === name).length;
-    return h('li', {}, h('label', {}, box, h('b', {}, name), h('small', {}, plural(count, 'Vergabe', 'Vergaben'))));
-  }));
-}
-
 function renderGroups(groups) {
   const visible = applyEdits(state.loot, state.edits);
   $('groups').replaceChildren(...groups.map((group) => {
@@ -209,7 +197,7 @@ function renderGroups(groups) {
     const auto = chosen
       ? assignRaids(visible, { ...state.raids, overrides: others }).groups.find((g) => g.key === group.key).raid
       : group.raid;
-    const select = h('select', { 'aria-label': `Raid für ${group.key}` }, ...options([
+    const select = h('select', { 'aria-label': `Raidgruppe für ${group.key}` }, ...options([
       ['', `Automatisch: ${teamName(auto)}`],
       ...state.raids.teams.map((team) => [team.id, team.name]),
       ['ignore', 'Nicht unsere Gilde, ausblenden'],
@@ -335,6 +323,6 @@ try {
     recompute();
   }
 } catch (error) {
-  if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raids an.', true);
+  if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raidgruppen an.', true);
   else gate(error.message, error.status === 403);
 }

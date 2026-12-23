@@ -13,7 +13,7 @@ const start = () => normalize({
 });
 const stamp = { by: 'Micky', at: '2026-12-22T20:00' };
 // Korrekturen und Nachträge brauchen einen Kommentar. Wo er nicht zum Test gehört, ergänzt ihn withNote.
-const withNote = (op) => (op?.type === 'add' || Object.keys(op?.patch ?? {}).length ? { note: 'Grund', ...op } : op);
+const withNote = (op) => (['add', 'remove'].includes(op?.type) || Object.keys(op?.patch ?? {}).length ? { note: 'Grund', ...op } : op);
 const run = (ops, state = start()) => applyOps(state, ops.map(withNote), stamp).state;
 const shown = (state) => assignRaids(applyEdits(state.loot, state.edits), state.raids).entries;
 const manual = { player: 'C', class: 'ROGUE', date: '2026-12-20', item: 'Dolch', itemID: '5', response: 'BiS', slot: 'Einhand', raid: 'b' };
@@ -33,11 +33,29 @@ test('Korrektur übersteht einen späteren Import derselben Vergabe', () => {
   assert.deepEqual([entry.player, entry.response], ['Z', 'Minor Upgrade']);
 });
 
-test('Ausblenden, Nachtragen und Löschen', () => {
-  let state = run([{ type: 'award', id: '1-0', patch: { hidden: true } }, { type: 'add', id: 'm-1797800000000', entry: manual }]);
+test('Nachtragen und Löschen', () => {
+  let state = run([{ type: 'remove', id: '1-0' }, { type: 'add', id: 'm-1797800000000', entry: manual }]);
   assert.deepEqual(shown(state).map((e) => [e.player, e.raid]), [['B', 'a'], ['C', 'b']].sort());
   state = run([{ type: 'remove', id: 'm-1797800000000' }], state);
-  assert.deepEqual(state.edits.added, {});
+  assert.deepEqual(shown(state).map((e) => e.player), ['B']);
+  state = run([{ type: 'add', id: 'm-1797800000000', entry: manual }], state);
+  assert.deepEqual(shown(state).map((e) => e.player).sort(), ['B', 'C']);
+});
+
+test('Gelöschtes kommt mit dem Sync nicht zurück, auch nicht geändert', () => {
+  const state = run([
+    { type: 'award', id: '1-0', patch: { response: 'Offspec/PVP' } }, { type: 'remove', id: '1-0', note: 'Ging zum DE' },
+    { type: 'import', list: [raw('1-0')] }, { type: 'import', list: [raw('1-0', { player: 'Neu', response: 'BiS' }), raw('2-0', { player: 'D' })] },
+  ]);
+  assert.deepEqual(shown(state).map((e) => e.player).sort(), ['B', 'D']);
+  // Auch wenn die Vergabe im Addon zwischendurch aussortiert war.
+  const again = run([{ type: 'import', list: [raw('1-0', { response: 'Disenchant' })] }, { type: 'import', list: [raw('1-0')] }], state);
+  assert.deepEqual(shown(again).map((e) => e.player).sort(), ['B', 'D']);
+  // Wiederherstellen behält die frühere Korrektur, solange man sie nicht ändert.
+  assert.equal(state.edits.awards['1-0'].response, 'Offspec/PVP');
+  const { state: back, summary } = applyOps(state, [{ type: 'award', id: '1-0', patch: { response: 'Offspec/PVP' }, note: 'Doch nicht' }], stamp);
+  assert.equal(shown(back).find((e) => e.id === '1-0').response, 'Offspec/PVP');
+  assert.match(summary[0], /wiederhergestellt/);
 });
 
 test('Wiederholtes Anwenden nach einem Speicherkonflikt ändert nichts mehr', () => {
@@ -64,7 +82,7 @@ test('Ungültiges wird abgelehnt', () => {
     { type: 'teams', teams: [] },
     { type: 'teams', teams: [{ id: 'a', name: 'A', owners: ['X'] }, { id: 'b', name: 'B', owners: ['X'] }] },
     { type: 'teams', teams: [{ id: 'alle', name: 'A', owners: [] }] },
-    { type: 'constructor' }, null,
+    { type: 'remove', id: '9-9' }, { type: 'constructor' }, null,
   ];
   for (const op of bad) assert.throws(() => run([op]), Error, JSON.stringify(op));
   assert.throws(() => run([]));
@@ -73,7 +91,7 @@ test('Ungültiges wird abgelehnt', () => {
 test('Korrektur und Nachtrag nur mit Kommentar', () => {
   const change = { type: 'award', id: '1-0', patch: { response: 'Offspec/PVP' } };
   const add = { type: 'add', id: 'm-1797800000000', entry: manual };
-  for (const op of [change, add]) {
+  for (const op of [change, add, { type: 'remove', id: '1-0' }]) {
     for (const note of [undefined, '', '  ', 'x'.repeat(201), 'a\nb', 5]) {
       assert.throws(() => applyOps(start(), [{ ...op, note }], stamp), /Kommentar/);
     }

@@ -79,16 +79,19 @@ Oben auf der Lootseite kann sich jeder vom Gilden-Discord anmelden. Mit der LC-R
 Jede Korrektur und jeder Nachtrag braucht einen Kommentar. Er steht an der Vergabe hinter „vom LC angepasst“ und
 erscheint beim Darüberfahren oder Antippen, zusammen mit dem alten Wert, Name und Datum. Er ist öffentlich.
 
+**Löschen** im selben Dialog nimmt eine Vergabe von der Seite, ebenfalls mit Kommentar. Der Sync bringt sie nicht zurück.
+Rückgängig geht es im LC-Bereich: *Zeigen → Gelöscht*, *Bearbeiten*, *Wiederherstellen*.
+
 ## LC-Bereich
 
 Unter <https://rocksolid-byd.pages.dev/admin.html> passt das Loot Council alles an: Spieler, Antwort, Slot und Raidgruppe einer Vergabe ändern, Vergaben
-ausblenden oder nachtragen, Raidgruppen und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
+löschen oder nachtragen, Raidgruppen und Lootmeister bearbeiten, Raidtage zuordnen, Exporte importieren. Änderungen
 sammeln sich unten in der Leiste und gehen mit **Speichern** gemeinsam online.
 
 Hinein kommt, wer auf dem Gilden-Discord die LC-Rolle hat. Rolle entziehen sperrt den Zugang nach etwa einer Minute.
 Korrekturen liegen getrennt vom Addon-Bestand. Der Sync überschreibt sie nicht, und das Original lässt sich jederzeit
 wiederherstellen. Wer wann was geändert hat, steht im LC-Bereich unter *Verlauf*. **Öffentlich sind** alle Vergaben,
-auch ausgeblendete, und an Korrekturen der Kommentar und der Discord-Name. Verlauf und Sync-Schlüssel sind es nicht.
+auch gelöschte (nur in den Rohdaten, nicht auf der Seite), und an Korrekturen der Kommentar und der Discord-Name. Verlauf und Sync-Schlüssel sind es nicht.
 
 ### Einrichten (einmalig)
 

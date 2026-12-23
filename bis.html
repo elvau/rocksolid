@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocksolid BiS-Übersicht</title>
+<meta name="description" content="Wer aus der WoW-Forever-Gilde Rocksolid hat welche BiS-Items, und wer braucht noch was?">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bis.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <h1>BiS-Übersicht</h1>
+  <nav class="pages" aria-label="Seiten"><a href="./">Loot</a><a href="bis.html" aria-current="page">BiS-Übersicht</a></nav>
+  <div id="account"></div>
+</div></header>
+
+<main class="wrap">
+  <p id="stand" class="note" role="status">Daten werden geladen …</p>
+  <nav id="views" class="switch" aria-label="Ansicht"><a href="#spieler">Spieler</a><a href="#items">Items</a><a href="#listen">BiS-Listen</a></nav>
+
+  <form id="filters" role="search">
+    <label>Raidgruppe <select id="f-raid"></select></label>
+    <label>Klasse <select id="f-class"></select></label>
+    <label class="grow">Suche <input id="f-text" type="search" placeholder="Spieler, Item oder Boss" autocomplete="off"></label>
+    <button type="reset">Zurücksetzen</button>
+  </form>
+
+  <section id="view-spieler" aria-label="Spieler" hidden><ul id="players"></ul></section>
+  <section id="view-items" aria-label="Items" hidden><div id="items"></div></section>
+  <section id="view-listen" aria-label="BiS-Listen" hidden>
+    <label class="pick">Spec <select id="spec"></select></label>
+    <div id="list"></div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <p>BiS-Listen und Itemdaten von <a href="https://github.com/wowsims/forever">WoWSims</a>, Ausrüstung aus <a href="https://forever.warcraftlogs.com/guild/id/837573">Warcraft Logs</a>, Item-Tooltips von <a href="https://www.wowhead.com/forever">Wowhead</a>.</p>
+  <a class="button" href="https://rocksolid-byd.pages.dev/admin.html">LC-Bereich</a>
+</div></footer>
+
+<noscript><p class="wrap">Diese Seite braucht JavaScript.</p></noscript>
+<script>window.whTooltips = { colorLinks: true, iconizeLinks: true, renameLinks: false };</script>
+<script async src="https://wow.zamimg.com/js/tooltips.js" onload="window.$WowheadPower?.refreshLinks?.()"></script>
+<script type="module" src="bis-page.js"></script>
+</body>
+</html>

@@ -8,7 +8,8 @@ Alles liegt in einer Datenbank bei Cloudflare (D1). Lootseite, LC-Bereich und Lo
 sind sofort sichtbar. `data/*.json` im Repo ist die Sicherung: Die GitHub Action *Datensicherung* schreibt sie einmal
 am Tag. Antwortet die Datenbank nicht, zeigt die Lootseite diese Sicherung und sagt das dazu.
 
-**`data/*.json` nicht von Hand ändern**, die nächste Sicherung überschreibt es.
+**`data/*.json` nicht von Hand ändern**, die nächste Sicherung überschreibt es. `wowsims`, `items` und `gear` kommen nicht aus
+der Datenbank, siehe [BiS-Übersicht](#bis-übersicht).
 
 Im Gratis-Tarif von Cloudflare entstehen keine Kosten: Ist das Tageslimit erreicht, gibt es bis Mitternacht UTC Fehler
 statt einer Rechnung. Ein Seitenaufruf liest höchstens jede Vergabe einmal, oft nur eine Zeile. Erlaubt sind 5 Millionen
@@ -81,6 +82,28 @@ erscheint beim Darüberfahren oder Antippen, zusammen mit dem alten Wert, Name u
 
 **Löschen** im selben Dialog nimmt eine Vergabe von der Seite, ebenfalls mit Kommentar. Der Sync bringt sie nicht zurück.
 Rückgängig geht es im LC-Bereich: *Zeigen → Gelöscht*, *Bearbeiten*, *Wiederherstellen*.
+
+## BiS-Übersicht
+
+`/bis.html` vergleicht jeden Raider mit der BiS-Liste seiner Mainspec: je Spieler, je Item („wer braucht das noch?“) und
+die Listen selbst. Ein Slot gilt als erledigt, wenn das Item in einem Log der Gilde getragen wurde oder laut Lootliste
+vergeben ist. Tier-Token zählen für das Setteil im selben Slot. Taschen und Bank stehen in keinem Log.
+
+**Woher die Daten kommen:** Die GitHub Action *BiS-Daten* holt jede Nacht die BiS-Listen aus
+[WoWSims](https://github.com/wowsims/forever) (`data/wowsims.json`, `data/items.json`) und Ausrüstung und Spec aus
+[Warcraft Logs](https://forever.warcraftlogs.com) (`data/gear.json`). Lässt sich eine Quelle nicht vollständig lesen, bleibt
+ihr alter Stand, und GitHub schickt eine Mail.
+
+**Was das LC ändert**, liegt getrennt darüber in der Datenbank. Ein Update von WoWSims überschreibt es nicht, alle nicht
+geänderten Slots laufen weiter mit. Mit LC-Rolle angemeldet, unter *BiS-Listen → Liste bearbeiten*: Ausgangsliste wählen,
+Slots tauschen, Kommentar. Für Heiler hat WoWSims keine Listen, das LC legt sie dort an. Die Mainspec ist die in den
+letzten vier Wochen meistgespielte; in der aufgeklappten Spielerzeile lässt sie sich festlegen. Kommentare und Name sind öffentlich.
+
+Ohne Loot erscheint ein Spieler ab drei Raidtagen in vier Wochen.
+
+**Zugang zu Warcraft Logs (einmalig):** unter [Clients](https://www.warcraftlogs.com/api/clients/) einen Client
+anlegen. Im Repo *Settings → Secrets and variables → Actions → New repository secret* zwei Einträge: `WCL_CLIENT_ID` und
+`WCL_CLIENT_SECRET`. Dann *Actions → BiS-Daten → Run workflow*. Ohne die beiden bleibt die Ausrüstung auf dem alten Stand.
 
 ## LC-Bereich
 
@@ -177,3 +200,5 @@ Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` sa
 
 `functions/api/[[path]].js` ist der Server, `store.js` die Datenbank, `council.js` prüft Änderungen im Browser und auf
 dem Server. `edit.js` ist der Bearbeiten-Dialog für Lootseite und LC-Bereich. `sync/backup.mjs` schreibt die Sicherung.
+`bis.js` vergleicht Ausrüstung und Listen, `bis-page.js` zeigt das an, `sync/bis.mjs` holt die Daten dafür. `session.js` lädt den
+Stand und regelt die Anmeldung für beide Seiten.

@@ -106,9 +106,11 @@ async function requireCouncil(request, env) {
   return session.member;
 }
 
+const PAGES = { loot: '/', bis: '/bis' };
 function login(url, env) {
-  // Merkt sich, von welcher Seite die Anmeldung kam. Nur diese zwei Ziele sind möglich.
-  const state = randomToken() + (url.searchParams.get('seite') === 'loot' ? '.loot' : '');
+  // Merkt sich, von welcher Seite die Anmeldung kam. Andere Ziele als die in PAGES gibt es nicht.
+  const page = url.searchParams.get('seite');
+  const state = randomToken() + (Object.hasOwn(PAGES, page) ? `.${page}` : '');
   const target = new URL(env.DISCORD_AUTHORIZE ?? 'https://discord.com/oauth2/authorize');
   target.search = new URLSearchParams({
     client_id: env.DISCORD_CLIENT_ID, response_type: 'code', scope: 'guilds.members.read',
@@ -119,8 +121,8 @@ function login(url, env) {
 
 async function callback(request, url, env) {
   const state = readCookie(request, 'state');
-  const fromLoot = Boolean(state?.endsWith('.loot'));
-  const back = (reason) => redirect(fromLoot ? `/?login=${reason}` : `/admin.html#${reason}`, cookie('state', '', 0));
+  const page = PAGES[state?.split('.')[1]];
+  const back = (reason) => redirect(page ? `${page}?login=${reason}` : `/admin.html#${reason}`, cookie('state', '', 0));
   const code = url.searchParams.get('code');
   if (!code || !state || state !== url.searchParams.get('state')) return back('abgebrochen');
 
@@ -136,7 +138,7 @@ async function callback(request, url, env) {
   const { access_token: token, expires_in: seconds } = await response.json();
   if (!(await guildMember(token, env))) return back('kein-mitglied');
   const maxAge = Math.min(Number(seconds) || 0, 7 * 86400);
-  return redirect(fromLoot ? '/' : '/admin.html', cookie('state', '', 0), cookie('lc', await seal({ token, exp: Date.now() + maxAge * 1000 }, env), maxAge));
+  return redirect(page ?? '/admin.html', cookie('state', '', 0), cookie('lc', await seal({ token, exp: Date.now() + maxAge * 1000 }, env), maxAge));
 }
 
 async function readBody(request) {
@@ -182,12 +184,12 @@ async function sync(request, env) {
 
 // Stand aus den Dateien, die mit der Seite ausgeliefert werden.
 async function readFiles(request, env) {
-  const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map(async (name) => {
+  const [loot, edits, raids, bis] = await Promise.all(['loot', 'edits', 'raids', 'bis'].map(async (name) => {
     const response = await env.ASSETS.fetch(new URL(`/${FILES[name][0]}`, request.url));
     if (!response.ok) throw new HttpError(502, `${FILES[name][0]} ist nicht lesbar.`);
     return response.json();
   }));
-  return normalize({ loot: merge([], loot).entries, edits, raids });
+  return normalize({ loot: merge([], loot).entries, edits, raids, bis });
 }
 
 async function newKey(request, env, member) {

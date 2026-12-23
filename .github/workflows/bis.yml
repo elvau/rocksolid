@@ -1,0 +1,31 @@
+# Holt täglich BiS-Listen (WoWSims) und getragene Ausrüstung (Warcraft Logs) nach data/.
+# Von Hand: Actions → BiS-Daten → Run workflow.
+name: BiS-Daten
+on:
+  schedule:
+    - cron: '7 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: backup # nie gleichzeitig mit der Datensicherung, beide schreiben nach data/
+jobs:
+  bis:
+    if: github.repository == 'elvau/rocksolid'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: node sync/bis.mjs
+        env:
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+      - name: Speichern, falls sich etwas geändert hat
+        if: always() # fällt eine Quelle aus, kommt die andere trotzdem an
+        run: |
+          git add data
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'BiS-Daten'
+          git push

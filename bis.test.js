@@ -104,3 +104,54 @@ test('Jede Spec hat gültige Angaben', () => {
     assert.equal(new Set(variants.map(([id]) => id)).size, variants.length);
   }
 });
+
+const act = (state, op, discord, by = 'Discord-Name') => applyOps(state, [op], { by, at: '2026-12-23T20:00' }, discord).state;
+const claim = { type: 'claim', player: 'A' };
+const own = { type: 'ownList', spec: 'shaman-enhancement', slots: { Kopf: 9 }, note: 'PvP' };
+const seen = (state, id) => JSON.stringify(state.members[id].list);
+
+test('Eigene Liste gilt erst nach Freigabe und nur für diesen Spieler', () => {
+  let state = act(act(start(), claim, '1'), own, '1');
+  assert.deepEqual(state.bis.own, {});
+  assert.equal(listFor('shaman-enhancement', wowsims, state.bis, 'A').slots.Kopf, 1);
+  state = act(state, { type: 'memberList', id: '1', ok: true, seen: seen(state, '1') }, '9', 'LC');
+  assert.equal(state.members['1'].ok, 'LC');
+  assert.equal(listFor('shaman-enhancement', wowsims, state.bis, 'A').slots.Kopf, 9);
+  assert.equal(listFor('shaman-enhancement', wowsims, state.bis, 'B').slots.Kopf, 1);
+  assert.equal(listFor('shaman-elemental', wowsims, state.bis, 'A').own, undefined);
+  assert.ok(!JSON.stringify(state.bis).includes('Discord-Name'));
+  // Eine neue Fassung wartet wieder, bis dahin gilt die alte.
+  state = act(state, { ...own, slots: { Kopf: 8 } }, '1');
+  assert.equal(state.bis.own.A.slots.Kopf, 9);
+  state = act(state, { type: 'ownList', slots: {} }, '1');
+  assert.deepEqual([state.bis.own, state.members['1'].list], [{}, undefined]);
+});
+
+test('Freigabe gilt nur für den geprüften Stand, Ablehnen braucht eine Begründung', () => {
+  const state = act(act(start(), claim, '1'), own, '1');
+  const old = seen(state, '1');
+  const changed = act(state, { ...own, slots: { Kopf: 7 } }, '1');
+  assert.throws(() => act(changed, { type: 'memberList', id: '1', ok: true, seen: old }, '9'), /inzwischen geändert/);
+  assert.throws(() => act(state, { type: 'memberList', id: '1', ok: false, seen: old }, '9'), /Kommentar/);
+  const refused = act(state, { type: 'memberList', id: '1', ok: false, seen: old, note: 'Nein' }, '9');
+  assert.deepEqual([refused.members['1'].reply, refused.members['1'].list, refused.bis.own], ['Nein', undefined, {}]);
+});
+
+test('Ein Charakter gehört höchstens einem Mitglied', () => {
+  let state = act(act(act(start(), claim, '1'), claim, '2'), own, '2');
+  // Wer nicht bestätigt ist, kann die freigegebene Liste eines anderen nicht entfernen.
+  state = act(state, { type: 'member', id: '1', ok: true }, '9', 'LC');
+  assert.deepEqual([state.members['1'].ok, state.members['2'].player, state.members['2'].list], ['LC', '', undefined]);
+  assert.throws(() => act(state, claim, '2'), /schon jemandem zugeordnet/);
+  assert.throws(() => act(state, own, '2'), /Charakter wählen/);
+  assert.throws(() => act(state, own, '3'), /gibt es nicht mehr/);
+  assert.throws(() => act(state, claim, ''), /nicht lesbar/);
+  state = act(state, { type: 'member', id: '1', ok: false, note: 'Falsch' }, '9');
+  assert.equal(act(state, claim, '2').members['2'].player, 'A');
+});
+
+test('Unbestätigte Anfrage lässt eine fremde freigegebene Liste stehen', () => {
+  const state = start();
+  state.bis.own.A = { spec: 'shaman-enhancement', slots: { Kopf: 9 }, note: 'x', at: '', ok: 'LC' };
+  assert.ok(act(act(state, claim, '2'), { type: 'ownList', slots: {} }, '2').bis.own.A);
+});

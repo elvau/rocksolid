@@ -99,6 +99,15 @@ geänderten Slots laufen weiter mit. Mit LC-Rolle angemeldet, unter *BiS-Listen 
 Slots tauschen, Kommentar. Für Heiler hat WoWSims keine Listen, das LC legt sie dort an. Die Mainspec ist die in den
 letzten vier Wochen meistgespielte; in der aufgeklappten Spielerzeile lässt sie sich festlegen. Kommentare und Name sind öffentlich.
 
+**Eigene Listen:** Wer auf dem Gilden-Discord ist, kann unter *Meine Liste* seinen Charakter wählen und Slots tauschen, etwa
+wegen PvP-Rang oder Beruf, immer mit Begründung. Es gilt die Standardliste, bis das LC die eigene unter *Anfragen* freigibt.
+Die erste Freigabe bestätigt auch den Charakter. Jede spätere Änderung braucht eine neue Freigabe, bis dahin gilt die alte
+Fassung. Nicht getauschte Slots folgen weiter der Standardliste. Zurück zur Standardliste geht es jederzeit ohne Freigabe.
+
+Öffentlich sind nur freigegebene Listen mit Charakter, Begründung und dem Namen des LC-Mitglieds. Offene Anfragen,
+Discord-Namen und Discord-IDs der Spieler sieht nur das LC. Sie sind deshalb nicht in der Sicherung: Nach dem Verlust
+der Datenbank wählen die Spieler ihren Charakter neu, freigegebene Listen bleiben erhalten.
+
 Ohne Loot erscheint ein Spieler ab drei Raidtagen in vier Wochen.
 
 **Zugang zu Warcraft Logs (einmalig):** unter [Clients](https://www.warcraftlogs.com/api/clients/) einen Client

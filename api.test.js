@@ -53,7 +53,7 @@ test.beforeEach(() => {
   files = {
     'data/loot.json': [entry],
     'data/edits.json': { added: {}, awards: { '1-0': { response: 'Minor Upgrade', by: 'Lilly', at: '2026-12-21T10:00' } } },
-    'data/bis.json': { lists: {}, players: {} },
+    'data/bis.json': { lists: {}, players: {}, own: {} },
     'data/raids.json': { teams: [{ id: 'a', name: 'A', owners: ['L'] }], overrides: { '2026-12-20|L': 'a' } },
   };
   const ASSETS = { fetch: async (url) => Response.json(files[url.pathname.slice(1)]) };
@@ -309,4 +309,29 @@ test('Fehlende Einstellungen werden benannt, ohne Werte zu verraten', async () =
   assert.match(error, /DISCORD_ROLE_ID/);
   assert.ok(!error.includes('secret'));
   assert.equal((await call('GET', 'loot', { with: { DB: undefined } })).status, 503);
+});
+
+test('Eigene Liste: Mitglied reicht ein, LC gibt frei, nichts Privates wird öffentlich', async () => {
+  const council = await ready();
+  roles = ['keine'];
+  nick = 'Geheimer Name';
+  const { cookie } = await signIn();
+  const mine = (list) => call('POST', 'mine', { cookie, body: { ops: list } });
+  assert.equal((await call('GET', 'mine')).status, 401);
+  assert.equal((await call('POST', 'mine', { body: { ops: [{ type: 'claim', player: 'A' }] } })).status, 401);
+  assert.deepEqual(await (await call('GET', 'mine', { cookie })).json(), { mine: null });
+  for (const op of [...ops, { type: 'member', id: '42', ok: true }, { type: 'bisPlayer', player: 'A' }]) assert.equal((await mine([op])).status, 403);
+  assert.equal((await mine([{ type: 'claim', player: 'A' }, { type: 'ownList', spec: 'mage-fire', slots: { Kopf: 5 }, note: 'PvP' }])).status, 200);
+  assert.equal((await save(cookie, [{ type: 'member', id: '42', ok: true }])).status, 403);
+  assert.equal((await mine([{ type: 'claim', player: 'A' }])).headers.get('content-type'), 'application/json');
+  assert.ok(!('members' in await (await call('GET', 'mine', { cookie })).json()));
+
+  const before = await (await call('GET', 'loot')).text();
+  assert.ok(!before.includes('Geheimer Name') && !before.includes('"42"') && !before.includes('PvP'));
+  const { members } = await (await call('GET', 'mine', { cookie: council })).json();
+  const done = await save(council, [{ type: 'memberList', id: '42', ok: true, seen: JSON.stringify(members['42'].list) }]);
+  assert.equal(done.status, 200);
+  const after = await publicState();
+  assert.deepEqual(after.bis.own.A.slots, { Kopf: 5 });
+  assert.ok(!('members' in after) && !JSON.stringify(after).includes('Geheimer Name'));
 });

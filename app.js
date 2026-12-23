@@ -1,4 +1,4 @@
-import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
+import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
 import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, load, pip, plural, wowhead } from './ui.js';
 
 const DAYS_SHOWN = 8;
@@ -51,6 +51,8 @@ function renderPlayers(list) {
   // BiS und Sonstige bekommen erst eine Spalte bzw. Legende, wenn es sie in den Daten gibt.
   const has = (kind) => entries.some((entry) => kindOf(entry) === kind);
   const counted = COUNTED.filter((kind) => kind !== 'bis' || has('bis'));
+  const extra = has('extra');
+  const columns = counted.length + (extra ? 6 : 5);
   const count = (kind) => list.filter((entry) => kindOf(entry) === kind).length;
 
   $('legend').replaceChildren(
@@ -67,7 +69,7 @@ function renderPlayers(list) {
           render();
           $(`sort-${key}`).focus();
         },
-      }, label, active ? (sort.dir < 0 ? ' ▾' : ' ▴') : ''));
+      }, label, active ? h('i', { class: 'arrow' }, sort.dir < 0 ? ' ▾' : ' ▴') : null));
   };
   $('players').tHead.replaceChildren(h('tr', {},
     header('player', 'Spieler'),
@@ -75,11 +77,12 @@ function renderPlayers(list) {
     header('total', 'Gesamt', 'num'),
     ...counted.map((kind) => header(kind, KIND_LABEL[kind], 'num')),
     h('th', { scope: 'col', class: 'num' }, h('span', { title: 'Zählt nicht zur Sortierung' }, 'Offspec')),
+    extra ? header('extra', 'Zusatz', 'num') : null,
     header('last', 'Letzter Loot', 'num c-last')));
 
   const rows = sortPlayers(byPlayer(list), sort.key, sort.dir);
   const body = $('players').tBodies[0];
-  $('players').style.setProperty('--n', counted.length + 2);
+  $('players').style.setProperty('--n', columns - 3);
   body.replaceChildren(...rows.flatMap((row) => {
     const isOpen = open.has(row.player);
     const toggle = () => {
@@ -101,18 +104,20 @@ function renderPlayers(list) {
       num(row.total, 'total'),
       ...counted.map((kind) => num(row[kind])),
       num(row.off, 'muted'),
+      extra ? num(row.extra, 'muted') : null,
       h('td', { class: 'num c-last muted' }, row.last ? day(row.last) : '–'));
     if (!isOpen) return [line];
-    return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 },
+    return [line, h('tr', { class: 'detail' }, h('td', { colspan: columns },
       h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
         pip(kindOf(entry)), h('span', { class: 'slot' }, entry.slot), h('div', {}, itemLink(entry)),
         h('span', { class: 'boss-name' }, [entry.boss, entry.response, entry.edited && 'vom LC angepasst'].filter(Boolean).join(' · ')),
         h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' }))))))) ];
   }));
-  if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: counted.length + 5 }, 'Kein Loot für diese Filter.')));
+  if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: columns }, 'Kein Loot für diese Filter.')));
 
   $('notes').textContent = [
     'Gesamt zählt nur BiS, Major und Minor; Offspec/PVP beeinflusst die Reihenfolge nicht.',
+    extra ? `Zusatzloot aus ${[...new Set(entries.filter((e) => e.extra).map(instanceName))].join(', ')} zählt ebenfalls nicht.` : '',
     has('other') ? 'Sonstige sind Vergaben ohne verwertbare Antwort, etwa wenn der Spieler offline war. Auch sie zählen nicht.' : '',
     'Wer noch nichts bekommen hat, steht nicht im Export und fehlt deshalb hier.',
   ].filter(Boolean).join(' ');

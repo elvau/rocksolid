@@ -62,9 +62,14 @@ function slotOf(raw) {
   return SLOT_BY_RAW.get(raw.slot ?? raw.equipLoc) ?? 'Sonstiges';
 }
 
+// "Onyxia's Lair (40)" und "Onyxia's Lair" sind dieselbe Instanz.
+export const instanceName = (entry) => entry.instance.replace(/ \(\d+\)$/, '');
+
+// Zusatzloot (extra) kommt aus Instanzen, die laut raids.json nicht zählen, siehe assignRaids.
 export function kindOf(entry) {
   const response = String(entry.response ?? '');
   if (String(entry.isAwardReason) === 'true' || JUNK.test(response)) return null;
+  if (entry.extra) return 'extra';
   return KINDS.find(([, pattern]) => pattern.test(response))?.[0] ?? 'other';
 }
 
@@ -154,7 +159,7 @@ export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidd
 //   3. Vertretung: die Gewinner haben deutlich überwiegend denselben Stammraid
 //   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid
 // Sonst bleibt die Gruppe offen (raid = ''). Eine Korrektur an der einzelnen Vergabe geht immer vor.
-export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
+export function assignRaids(entries, { teams = [], overrides = {}, extra = [] } = {}) {
   const teamOf = new Map(teams.flatMap((team) => team.owners.map((owner) => [owner, team.id])));
 
   // Bei persönlichem Loot steht der Gewinner selbst als Owner drin. Lootmeister ist nur,
@@ -219,6 +224,7 @@ export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
       .map((entry) => ({
         ...entry,
         raid: isFixed(entry) ? entry.fixedRaid : raidOf.get(entry.id).raid,
+        extra: extra.includes(instanceName(entry)),
       }))
       .filter((entry) => entry.raid !== 'ignore'),
     groups: [...groups.values()].sort((a, b) => b.key.localeCompare(a.key)),
@@ -231,7 +237,7 @@ export function byPlayer(entries) {
     let row = players.get(entry.player);
     if (!row) {
       row = { player: entry.player, class: entry.class, last: '', total: 0, items: [] };
-      for (const kind of [...COUNTED, 'off', 'other']) row[kind] = 0;
+      for (const kind of [...COUNTED, 'off', 'extra', 'other']) row[kind] = 0;
       players.set(entry.player, row);
     }
     const kind = kindOf(entry);
@@ -245,7 +251,7 @@ export function byPlayer(entries) {
   return [...players.values()];
 }
 
-// Offspec und Sonstige gehen bewusst nie in die Reihenfolge ein.
+// Offspec, Zusatzloot und Sonstige gehen bewusst nie in die Reihenfolge ein.
 export function sortPlayers(rows, key = 'total', dir = -1) {
   const cmp = (a, b, k) => (typeof a[k] === 'number' ? a[k] - b[k] : a[k].localeCompare(b[k], 'de'));
   return [...rows].sort((a, b) => {

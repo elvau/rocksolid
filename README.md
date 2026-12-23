@@ -98,8 +98,12 @@ entstehen nicht, und ältere Raids bleiben erhalten, auch wenn die Historie im A
 | Major Upgrade | Major | ja |
 | Minor Upgrade | Minor | ja |
 | Offspec/PVP | Offspec | nein |
+| Major/Minor/BiS aus einer Zusatzloot-Instanz | Zusatz | nein |
 | Alles andere, z. B. „Offline or RCLootCouncil not installed“ | Sonstige | nein |
 | Disenchant, Vendor, Bank, Pass und alle „Award Reasons“ | wird entfernt | – |
+
+Zusatzloot-Instanzen sind solche, in denen gerollt statt per LC verteilt wird, derzeit Onyxia. Das LC stellt sie im
+LC-Bereich unter **Raids** ein, gespeichert als `extra` in `data/raids.json`.
 
 Die Zuordnung steht oben in `loot.js`. Loot bis 6 Uhr morgens zählt zum Raid des Vorabends.
 

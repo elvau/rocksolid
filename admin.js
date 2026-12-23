@@ -1,5 +1,5 @@
 import { CLASSES as CLASS_KEYS, RESPONSES, applyOps } from './council.js';
-import { SLOTS, applyEdits, assignRaids, kindOf, parse, raidDay } from './loot.js';
+import { SLOTS, applyEdits, assignRaids, instanceName, kindOf, parse, raidDay } from './loot.js';
 import { $, classColor, className, day, fillSelect, h, itemLink, pip, plural } from './ui.js';
 
 const LC_SITE = 'https://rocksolid-byd.pages.dev'; // nur hier läuft der Server
@@ -39,7 +39,7 @@ function recompute() {
   // Ausgeblendetes zählt für die Raid-Erkennung nicht mit, so wie auf der Lootseite.
   const visible = assignRaids(all.filter((entry) => !entry.hidden), state.raids);
   const raidOf = new Map(visible.entries.map((entry) => [entry.id, entry.raid]));
-  awards = all.map((entry) => ({ ...entry, raid: raidOf.get(entry.id) ?? '', foreign: !entry.hidden && !raidOf.has(entry.id) }));
+  awards = all.map((entry) => ({ ...entry, raid: raidOf.get(entry.id) ?? '', foreign: !entry.hidden && !raidOf.has(entry.id), extra: state.raids.extra.includes(instanceName(entry)) }));
   render(visible.groups);
 }
 
@@ -62,6 +62,7 @@ function render(groups) {
   list('instances', (e) => e.instance);
   renderAwards();
   renderTeams(state.raids.teams);
+  renderInstances();
   renderGroups(groups);
   $('pending').hidden = !ops.length;
   $('pending-text').textContent = `${plural(ops.length, 'Änderung', 'Änderungen')} noch nicht gespeichert`;
@@ -189,6 +190,17 @@ $('teams-form').addEventListener('submit', (event) => {
     $('teams-msg').textContent = error.message;
   }
 });
+
+function renderInstances() {
+  const names = [...new Set([...awards.map(instanceName), ...state.raids.extra])].filter(Boolean).sort();
+  $('instance-list').replaceChildren(...names.map((name) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = !state.raids.extra.includes(name);
+    box.addEventListener('change', () => addOp({ type: 'instance', name, extra: !box.checked }));
+    const count = awards.filter((entry) => instanceName(entry) === name).length;
+    return h('li', {}, h('label', {}, box, h('b', {}, name), h('small', {}, plural(count, 'Vergabe', 'Vergaben'))));
+  }));
+}
 
 function renderGroups(groups) {
   const visible = applyEdits(state.loot, state.edits);

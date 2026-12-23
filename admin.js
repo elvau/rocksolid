@@ -5,7 +5,7 @@ import { $, classColor, className, day, fillSelect, h, itemLink, pip, plural } f
 const LC_SITE = 'https://rocksolid-byd.pages.dev'; // nur hier läuft der Server
 const PAGE = 60;
 const DRAFT = 'lc-entwurf';
-const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'einziger Raid an dem Tag', manual: 'vom LC festgelegt' };
+const HOW = { lead: 'Lootmeister', roster: 'an den Spielern erkannt', only: 'einzige Raidgruppe an dem Tag', manual: 'vom LC festgelegt' };
 
 let base; // Stand auf dem Server
 let ops = []; // noch nicht gespeicherte Änderungen
@@ -197,7 +197,7 @@ function renderGroups(groups) {
     const auto = chosen
       ? assignRaids(visible, { ...state.raids, overrides: others }).groups.find((g) => g.key === group.key).raid
       : group.raid;
-    const select = h('select', { 'aria-label': `Raid für ${group.key}` }, ...options([
+    const select = h('select', { 'aria-label': `Raidgruppe für ${group.key}` }, ...options([
       ['', `Automatisch: ${teamName(auto)}`],
       ...state.raids.teams.map((team) => [team.id, team.name]),
       ['ignore', 'Nicht unsere Gilde, ausblenden'],
@@ -323,6 +323,6 @@ try {
     recompute();
   }
 } catch (error) {
-  if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raids an.', true);
+  if (error.status === 401) gate(REASONS[location.hash] ?? 'Hier passt das Loot Council Vergaben und Raidgruppen an.', true);
   else gate(error.message, error.status === 403);
 }

@@ -21,12 +21,12 @@
 
   <div id="app" hidden>
     <nav id="tabs" class="switch" aria-label="Bereich">
-      <a href="#vergaben">Vergaben</a><a href="#raids">Raids</a><a href="#import">Import</a>
+      <a href="#vergaben">Vergaben</a><a href="#raids">Raidgruppen</a><a href="#import">Import</a>
     </nav>
 
     <section id="tab-vergaben" aria-label="Vergaben">
       <form id="filters" role="search">
-        <label>Raid <select id="f-raid"></select></label>
+        <label>Raidgruppe <select id="f-raid"></select></label>
         <label>Raidtag <select id="f-day"></select></label>
         <label>Zeigen <select id="f-state">
           <option value="">Alle</option><option value="other">Ohne klare Antwort</option>
@@ -40,12 +40,12 @@
       <button id="more" type="button" hidden>Mehr anzeigen</button>
     </section>
 
-    <section id="tab-raids" aria-label="Raids" hidden>
-      <h2>Unsere Raids</h2>
-      <p class="note">Loot eines fest zugeordneten Lootmeisters landet immer in seinem Raid. Mehrere mit Komma trennen.</p>
+    <section id="tab-raids" aria-label="Raidgruppen" hidden>
+      <h2>Unsere Raidgruppen</h2>
+      <p class="note">Loot eines fest zugeordneten Lootmeisters landet immer in seiner Raidgruppe. Mehrere mit Komma trennen.</p>
       <form id="teams-form"><ul id="teams"></ul>
         <p id="teams-msg" class="bad" role="status"></p>
-        <div class="row"><button class="primary">Raids übernehmen</button><button id="add-team" type="button">Raid hinzufügen</button></div>
+        <div class="row"><button class="primary">Raidgruppen übernehmen</button><button id="add-team" type="button">Raidgruppe hinzufügen</button></div>
       </form>
       <h2>Raidtage zuordnen</h2>
       <p class="note">Bei einer Vertretung entscheiden die Spieler. Wenn das nicht passt, hier festlegen.</p>
@@ -89,7 +89,7 @@
       <label>Klasse <select id="e-class"></select></label>
       <label>Antwort <select id="e-response"></select></label>
       <label>Slot <select id="e-slot"></select></label>
-      <label>Raid <select id="e-raid"></select></label>
+      <label>Raidgruppe <select id="e-raid"></select></label>
     </div>
     <label class="check" id="hidden-row"><input id="e-hidden" type="checkbox"> Auf der Lootseite ausblenden</label>
     <p id="edit-msg" class="bad" role="status"></p>

@@ -6,7 +6,7 @@ const DAYS_SHOWN = 8;
 let all = []; // mit Korrekturen und Raid-Zuordnung
 let entries = []; // davon die gewählte Instanz
 let names = []; // alle Instanzen, wichtigste zuerst
-let instance = '';
+let instance = ''; // leer = alle
 let config = { teams: [], overrides: {} };
 let raid = '';
 let sort = { key: 'total', dir: -1 };
@@ -126,7 +126,8 @@ function renderDays(list) {
   $('days').replaceChildren(...shown.map(([, loot]) => h('article', { class: 'day' },
     h('h3', {}, day(raidDay(loot[0]), { weekday: 'short', day: 'numeric', month: 'long' }),
       h('small', { class: 'team' }, teamName(loot[0].raid)),
-      h('small', {}, plural(loot.length, 'Item', 'Items'))),
+      h('small', {}, plural(loot.length, 'Item', 'Items')),
+      instance ? null : h('small', {}, groupBy(loot, instanceName).map(([name]) => name).join(', '))),
     h('div', { class: 'bosses' }, ...groupBy(loot, (entry) => entry.boss).map(([boss, drops]) => h('div', { class: 'boss' },
       h('h4', {}, boss || 'Unbekannter Boss'),
       h('ul', {}, ...drops.map((entry) => h('li', {},
@@ -138,16 +139,18 @@ function renderDays(list) {
 
 // Raid und Instanz stehen in der Adresse, damit man sie direkt verlinken kann, z. B. #do-so/onyxias-lair.
 const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-');
-const link = (raidId, name) => `#${raidId || 'alle'}${name === names[0] ? '' : `/${slug(name)}`}`;
+const link = (raidId, name) => `#${raidId || 'alle'}${name === names[0] ? '' : `/${slug(name) || 'alle'}`}`;
 
 function renderInstances() {
-  $('instances').replaceChildren(...names.map((name) =>
-    h('a', { href: link(raid, name), 'aria-current': name === instance ? 'true' : null },
-      name, h('small', {}, plural(all.filter((entry) => instanceName(entry) === name).length, 'Item', 'Items')))));
+  const block = (name, count) => h('a', { href: link(raid, name), 'aria-current': name === instance ? 'true' : null },
+    name || 'Alle Raids', h('small', {}, plural(count, 'Item', 'Items')));
+  $('instances').replaceChildren(
+    ...names.map((name) => block(name, all.filter((entry) => instanceName(entry) === name).length)),
+    ...(names.length > 1 ? [block('', all.length)] : []));
 }
 
 function renderRaids() {
-  const options = [['', 'Alle Raids'], ...config.teams.map((team) => [team.id, team.name])];
+  const options = [['', 'Alle Raidgruppen'], ...config.teams.map((team) => [team.id, team.name])];
   if (entries.some((entry) => !entry.raid)) options.push(['offen', 'Nicht zugeordnet']);
   if (!options.some(([id]) => id === raid)) raid = '';
   $('raids').replaceChildren(...options.map(([id, label]) =>
@@ -165,7 +168,7 @@ function render() {
 }
 
 function showInstance() {
-  entries = all.filter((entry) => instanceName(entry) === instance);
+  entries = all.filter((entry) => !instance || instanceName(entry) === instance);
   const unique = (key) => [...new Set(entries.map(key))].filter(Boolean);
   const days = unique(raidDay).sort().reverse();
   fillSelect('f-day', days.map((d) => [d, day(d)]));
@@ -186,7 +189,7 @@ $('more').addEventListener('click', () => { allDays = true; render(); });
 function readHash() {
   const [raidId, wanted] = location.hash.slice(1).split('/');
   raid = raidId.replace(/^alle$/, '');
-  instance = names.find((name) => slug(name) === wanted) ?? names[0];
+  instance = wanted === 'alle' ? '' : names.find((name) => slug(name) === wanted) ?? names[0] ?? '';
   showInstance();
 }
 addEventListener('hashchange', readHash);

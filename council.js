@@ -16,6 +16,13 @@ const text = (value, label, max = 80) => {
 const oneOf = (value, list, label) => (list.includes(value) ? value : fail(`${label} ist ungültig.`));
 const validId = (id) => (/^(\d+|m)-\d+$/.test(id) ? id : fail('Unbekannte Vergabe.'));
 
+// Kommentare landen immer als Textknoten auf der Seite, deshalb sind hier auch < und > erlaubt ("Retri > Prot").
+const comment = (value) => {
+  if (typeof value !== 'string' || !value.trim()) fail('Bitte einen Kommentar angeben.');
+  if (value.length > 200 || /\p{Cc}/u.test(value)) fail('Der Kommentar ist zu lang oder enthält ungültige Zeichen.');
+  return value.trim();
+};
+
 const FIELDS = {
   player: (v) => text(v, 'Spieler', 60),
   class: (v) => oneOf(v, CLASSES, 'Klasse'),
@@ -26,8 +33,9 @@ const FIELDS = {
 };
 
 const OPS = {
-  // Korrektur einer Vergabe. patch enthält nur Abweichungen vom Original; leer = Original wiederherstellen.
-  award(state, { id, patch }, stamp) {
+  // Korrektur einer Vergabe, immer mit Kommentar. patch enthält nur Abweichungen vom Original.
+  // Beides leer = Original wiederherstellen.
+  award(state, { id, patch, note }, stamp) {
     validId(id);
     const original = state.loot.find((entry) => entry.id === id) ?? state.edits.added[id] ?? fail('Unbekannte Vergabe.');
     const clean = {};
@@ -36,12 +44,17 @@ const OPS = {
       const value = check(patch[key], state.raids);
       if (value !== original[key]) clean[key] = value;
     }
-    if (Object.keys(clean).length) state.edits.awards[id] = { ...clean, ...stamp };
-    else delete state.edits.awards[id];
-    return `${original.item} (${clean.player ?? original.player}) ${Object.keys(clean).length ? 'geändert' : 'zurückgesetzt'}`;
+    const what = `${original.item} (${clean.player ?? original.player})`;
+    if (!Object.keys(clean).length && !note) {
+      delete state.edits.awards[id];
+      return `${what} zurückgesetzt`;
+    }
+    state.edits.awards[id] = { ...clean, note: comment(note), ...stamp };
+    const changes = Object.keys(clean).map((key) => ({ raid: 'Raidgruppe', hidden: 'ausgeblendet' }[key] ?? `${original[key]} zu ${clean[key]}`));
+    return `${what} ${changes.length ? `geändert, ${changes.join(', ')}` : 'kommentiert'}: ${state.edits.awards[id].note}`;
   },
 
-  add(state, { id, entry }, stamp) {
+  add(state, { id, entry, note }, stamp) {
     if (!/^m-\d{10,16}$/.test(id)) fail('Vergabe konnte nicht angelegt werden.');
     const date = String(entry?.date);
     if (!/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date))) fail('Datum ist ungültig.');
@@ -61,8 +74,8 @@ const OPS = {
       slot: FIELDS.slot(entry.slot),
       owner: '',
     };
-    state.edits.awards[id] = { raid: FIELDS.raid(entry.raid, state.raids), ...stamp };
-    return `${state.edits.added[id].item} (${state.edits.added[id].player}) nachgetragen`;
+    state.edits.awards[id] = { raid: FIELDS.raid(entry.raid, state.raids), note: comment(note), ...stamp };
+    return `${state.edits.added[id].item} (${state.edits.added[id].player}) nachgetragen: ${state.edits.awards[id].note}`;
   },
 
   // Nur von Hand Nachgetragenes lässt sich löschen. Alles aus dem Addon wird ausgeblendet.

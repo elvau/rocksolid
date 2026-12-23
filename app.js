@@ -1,3 +1,4 @@
+import { changeBadge, createEditor } from './edit.js';
 import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
 import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, load, pip, plural, wowhead } from './ui.js';
 
@@ -5,7 +6,8 @@ const DAYS_SHOWN = 8;
 // Live-Stand vom Server. Antwortet er nicht, gilt die tägliche Sicherung im Repo. GitHub Pages holt sie direkt aus
 // dem Repo, weil die Sicherung dort keine neue Veröffentlichung auslöst.
 const ON_GITHUB = location.hostname.endsWith('.github.io');
-const LIVE = `${ON_GITHUB ? 'https://rocksolid-byd.pages.dev/' : ''}api/loot`;
+const SERVER = ON_GITHUB ? 'https://rocksolid-byd.pages.dev/' : '';
+const LIVE = `${SERVER}api/loot`;
 const BACKUP = ON_GITHUB ? 'https://raw.githubusercontent.com/elvau/rocksolid/main/data/' : 'data/';
 
 let all = []; // mit Korrekturen und Raid-Zuordnung
@@ -17,6 +19,8 @@ let raid = '';
 let sort = { key: 'total', dir: -1 };
 let allDays = false;
 let live = true;
+let state; // { loot, edits, raids } wie vom Server
+let me = null; // { name, council }, wenn angemeldet
 const open = new Set();
 
 const teamName = (id) => config.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
@@ -114,8 +118,9 @@ function renderPlayers(list) {
     return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 },
       h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
         pip(kindOf(entry)), h('span', { class: 'slot' }, entry.slot), h('div', {}, itemLink(entry)),
-        h('span', { class: 'boss-name' }, [entry.boss, entry.response, entry.edited && 'vom LC angepasst'].filter(Boolean).join(' · ')),
-        h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' }))))))) ];
+        h('span', { class: 'boss-name' }, [entry.boss, entry.response].filter(Boolean).join(' · '), ' ', changeBadge(entry, state)),
+        h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' })),
+        editButton(entry, 'Bearbeiten'))))))];
   }));
   if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: counted.length + 5 }, 'Kein Loot für diese Filter.')));
 
@@ -125,6 +130,10 @@ function renderPlayers(list) {
     'Wer noch nichts bekommen hat, steht nicht im Export und fehlt deshalb hier.',
   ].filter(Boolean).join(' ');
 }
+
+// Nur für Angemeldete mit LC-Rolle. Der Server prüft das bei jedem Speichern noch einmal.
+const editButton = (entry, label) => (me?.council && live
+  ? h('button', { type: 'button', class: 'edit', 'data-edit': entry.id, 'aria-label': `${entry.item} für ${entry.player} bearbeiten`, onclick: () => openEdit(entry) }, label) : null);
 
 function renderDays(list) {
   const days = groupBy(list, (entry) => `${raidDay(entry)}|${entry.raid}`);
@@ -137,8 +146,8 @@ function renderDays(list) {
     h('div', { class: 'bosses' }, ...groupBy(loot, (entry) => entry.boss).map(([boss, drops]) => h('div', { class: 'boss' },
       h('h4', {}, boss || 'Unbekannter Boss'),
       h('ul', {}, ...drops.map((entry) => h('li', {},
-        pip(kindOf(entry)), h('div', {}, itemLink(entry), ' ', h('small', {}, entry.slot)),
-        h('b', { style: classColor(entry.class) }, entry.player))))))))));
+        pip(kindOf(entry)), h('div', {}, itemLink(entry), ' ', h('small', {}, entry.slot), ' ', changeBadge(entry, state)),
+        h('b', { style: classColor(entry.class) }, entry.player), editButton(entry, '✎'))))))))));
   if (!days.length) $('days').append(h('p', { class: 'empty' }, 'Kein Loot für diese Filter.'));
   $('more').hidden = shown.length === days.length;
 }
@@ -229,12 +238,63 @@ async function loadData() {
   }
 }
 
-try {
-  const { loot, edits, raids } = await loadData();
-  config = { overrides: {}, ...raids };
-  const corrected = applyEdits(loot, edits);
-  all = assignRaids(corrected, config).entries;
+function setState(next) {
+  state = next;
+  config = { overrides: {}, ...state.raids };
+  all = assignRaids(applyEdits(state.loot, state.edits), config).entries;
   names = instances(all);
+}
+
+// Anmeldung und Bearbeiten. Das Cookie gilt nur bei Cloudflare, von GitHub Pages führt der Link deshalb dorthin.
+async function api(path, body) {
+  const response = await fetch(`api/${path}`, body && {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  }).catch(() => { throw new Error('Keine Verbindung. Nichts gespeichert.'); });
+  const data = await response.json().catch(() => null);
+  if (response.status === 401) throw new Error('Deine Anmeldung ist abgelaufen. Bitte neu anmelden, nichts wurde gespeichert.');
+  if (!response.ok) throw new Error(data?.error ?? `Der Server antwortet mit HTTP ${response.status}.`);
+  return data;
+}
+
+const openEdit = createEditor({
+  action: 'Speichern',
+  source: () => ({ state, awards: all }),
+  submit: async (op) => {
+    const { me: name, ...next } = await api('save', { ops: [op] });
+    setState(next);
+    showInstance();
+  },
+});
+
+const LOGIN_ERROR = { 'kein-mitglied': 'Dein Discord-Konto ist nicht auf dem Gilden-Discord.', abgebrochen: 'Die Anmeldung hat nicht geklappt.' };
+const RETURN = 'nach-anmeldung';
+function renderAccount(message = '') {
+  $('account').replaceChildren(...(me ? [
+    h('span', {}, me.name, me.council ? ' (LC)' : ''),
+    h('button', { type: 'button', onclick: async () => { await fetch('api/logout', { method: 'POST' }); location.reload(); } }, 'Abmelden'),
+  ] : [
+    message && h('span', { role: 'status' }, message),
+    h('a', { class: 'button', href: `${SERVER}api/login?seite=loot`, onclick: () => { try { sessionStorage.setItem(RETURN, location.hash); } catch { /* siehe unten */ } } }, 'Mit Discord anmelden'),
+  ].filter(Boolean)));
+}
+async function loadAccount() {
+  const reason = new URLSearchParams(location.search).get('login');
+  if (reason) history.replaceState(null, '', location.pathname + location.hash);
+  if (!ON_GITHUB) me = await api('me').catch(() => null);
+  renderAccount(LOGIN_ERROR[reason]);
+  if (me && all.length) render();
+}
+
+// Nach der Anmeldung wieder dieselbe Raidgruppe und Instanz zeigen.
+try {
+  const before = sessionStorage.getItem(RETURN);
+  sessionStorage.removeItem(RETURN);
+  if (before && !location.hash) history.replaceState(null, '', before);
+} catch { /* Speicher gesperrt: dann eben die Startansicht */ }
+
+loadAccount();
+try {
+  setState(await loadData());
   readHash();
 } catch (error) {
   $('stand').textContent = `Lootdaten konnten nicht geladen werden (${error.message})`;

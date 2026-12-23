@@ -11,16 +11,19 @@ const start = () => normalize({
   loot: merge([], [raw('1-0'), raw('1-1', { player: 'B', response: 'Offline or RCLootCouncil not installed' })]).entries,
   raids: { teams: [{ id: 'a', name: 'A', owners: ['LeadA'] }, { id: 'b', name: 'B', owners: ['LeadB'] }] },
 });
-const run = (ops, state = start()) => applyOps(state, ops, { by: 'Micky', at: '2026-12-22T20:00' }).state;
+const stamp = { by: 'Micky', at: '2026-12-22T20:00' };
+// Korrekturen und Nachträge brauchen einen Kommentar. Wo er nicht zum Test gehört, ergänzt ihn withNote.
+const withNote = (op) => (op?.type === 'add' || Object.keys(op?.patch ?? {}).length ? { note: 'Grund', ...op } : op);
+const run = (ops, state = start()) => applyOps(state, ops.map(withNote), stamp).state;
 const shown = (state) => assignRaids(applyEdits(state.loot, state.edits), state.raids).entries;
 const manual = { player: 'C', class: 'ROGUE', date: '2026-12-20', item: 'Dolch', itemID: '5', response: 'BiS', slot: 'Einhand', raid: 'b' };
 
 test('Korrektur speichert nur Abweichungen und lässt das Original unberührt', () => {
   const state = run([{ type: 'award', id: '1-1', patch: { player: 'B', class: 'MAGE', response: 'BiS', slot: 'Kopf', raid: 'b' } }]);
-  assert.deepEqual(state.edits.awards['1-1'], { response: 'BiS', raid: 'b', by: 'Micky', at: '2026-12-22T20:00' });
+  assert.deepEqual(state.edits.awards['1-1'], { response: 'BiS', raid: 'b', note: 'Grund', ...stamp });
   assert.match(state.loot.find((e) => e.id === '1-1').response, /Offline/);
   const entry = shown(state).find((e) => e.id === '1-1');
-  assert.deepEqual([entry.response, entry.raid, entry.edited], ['BiS', 'b', true]);
+  assert.deepEqual([entry.response, entry.raid, entry.edited, entry.change, entry.note], ['BiS', 'b', true, { ...stamp, note: 'Grund' }, undefined]);
   assert.deepEqual(run([{ type: 'award', id: '1-1', patch: {} }], state).edits.awards, {});
 });
 
@@ -65,4 +68,23 @@ test('Ungültiges wird abgelehnt', () => {
   ];
   for (const op of bad) assert.throws(() => run([op]), Error, JSON.stringify(op));
   assert.throws(() => run([]));
+});
+
+test('Korrektur und Nachtrag nur mit Kommentar', () => {
+  const change = { type: 'award', id: '1-0', patch: { response: 'Offspec/PVP' } };
+  const add = { type: 'add', id: 'm-1797800000000', entry: manual };
+  for (const op of [change, add]) {
+    for (const note of [undefined, '', '  ', 'x'.repeat(201), 'a\nb', 5]) {
+      assert.throws(() => applyOps(start(), [{ ...op, note }], stamp), /Kommentar/);
+    }
+  }
+  const { state, summary } = applyOps(start(), [{ ...change, note: ' Def-Item, Retri > Prot ' }], stamp);
+  assert.deepEqual(state.edits.awards['1-0'], { response: 'Offspec/PVP', note: 'Def-Item, Retri > Prot', ...stamp });
+  assert.deepEqual(summary, ['Ding (A) geändert, Major Upgrade zu Offspec/PVP: Def-Item, Retri > Prot']);
+});
+
+test('Nur kommentieren geht auch, Zurücksetzen braucht keinen Kommentar', () => {
+  const state = run([{ type: 'award', id: '1-0', patch: { response: 'Major Upgrade' }, note: 'So abgesprochen' }]);
+  assert.deepEqual(state.edits.awards['1-0'], { note: 'So abgesprochen', ...stamp });
+  assert.deepEqual(applyOps(state, [{ type: 'award', id: '1-0', patch: {} }], stamp).state.edits.awards, {});
 });

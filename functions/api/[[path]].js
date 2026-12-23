@@ -2,7 +2,8 @@
 //
 //   GET  loot                      öffentlich: der aktuelle Stand
 //   POST sync                      Loot-Sync, mit eigenem Schlüssel. Kann nur Vergaben einliefern.
-//   GET  login, callback           Anmeldung über Discord
+//   GET  login, callback           Anmeldung über Discord, für alle auf dem Gilden-Discord
+//   GET  me                        wer angemeldet ist und ob mit LC-Rolle
 //   alles andere                   nur mit LC-Rolle
 //
 // Einstellungen im Cloudflare-Projekt (nur "Production"), siehe README:
@@ -69,7 +70,7 @@ async function unseal(value, env) {
 // Fragt Discord nach Server-Mitgliedschaft und Rolle. Wer die Rolle verliert, ist nach spätestens
 // einer Minute draußen, auch mit laufender Sitzung.
 const roleCache = new Map();
-async function councilMember(token, env) {
+async function guildMember(token, env) {
   const cached = roleCache.get(token);
   if (cached && cached.until > Date.now()) return cached.member;
   const response = await fetch(`${env.DISCORD_API ?? 'https://discord.com/api/v10'}/users/@me/guilds/${env.DISCORD_GUILD_ID}/member`, {
@@ -81,27 +82,33 @@ async function councilMember(token, env) {
   if (response.ok) {
     const data = await response.json();
     const allowed = env.DISCORD_ROLE_ID.split(',').map((id) => id.trim()).filter(Boolean);
-    if (data.roles?.some((id) => allowed.includes(id))) {
-      const name = data.nick || data.user?.global_name || data.user?.username || 'LC';
-      member = { name: name.replace(/[\p{Cc}<>@]/gu, '').trim().slice(0, 40) || 'LC', discord: String(data.user?.id ?? '') };
-    }
+    const name = data.nick || data.user?.global_name || data.user?.username || '';
+    member = {
+      name: name.replace(/[\p{Cc}<>@]/gu, '').trim().slice(0, 40) || 'Ohne Namen',
+      discord: String(data.user?.id ?? ''),
+      council: Boolean(data.roles?.some((id) => allowed.includes(id))),
+    };
   }
   if (roleCache.size > 500) roleCache.clear();
   roleCache.set(token, { member, until: Date.now() + ROLE_CACHE_MS });
   return member;
 }
 
-async function requireCouncil(request, env) {
+async function signedIn(request, env) {
   const value = readCookie(request, 'lc');
   const session = value && (await unseal(value, env));
+  return session ? { member: await guildMember(session.token, env) } : null;
+}
+async function requireCouncil(request, env) {
+  const session = await signedIn(request, env);
   if (!session) throw new HttpError(401, 'Bitte anmelden.');
-  const member = await councilMember(session.token, env);
-  if (!member) throw new HttpError(403, 'Dein Discord-Konto hat die LC-Rolle nicht (mehr).');
-  return member;
+  if (!session.member?.council) throw new HttpError(403, 'Dein Discord-Konto hat die LC-Rolle nicht (mehr).');
+  return session.member;
 }
 
 function login(url, env) {
-  const state = randomToken();
+  // Merkt sich, von welcher Seite die Anmeldung kam. Nur diese zwei Ziele sind möglich.
+  const state = randomToken() + (url.searchParams.get('seite') === 'loot' ? '.loot' : '');
   const target = new URL(env.DISCORD_AUTHORIZE ?? 'https://discord.com/oauth2/authorize');
   target.search = new URLSearchParams({
     client_id: env.DISCORD_CLIENT_ID, response_type: 'code', scope: 'guilds.members.read',
@@ -111,8 +118,9 @@ function login(url, env) {
 }
 
 async function callback(request, url, env) {
-  const back = (reason) => redirect(`/admin.html${reason ? `#${reason}` : ''}`, cookie('state', '', 0));
   const state = readCookie(request, 'state');
+  const fromLoot = Boolean(state?.endsWith('.loot'));
+  const back = (reason) => redirect(fromLoot ? `/?login=${reason}` : `/admin.html#${reason}`, cookie('state', '', 0));
   const code = url.searchParams.get('code');
   if (!code || !state || state !== url.searchParams.get('state')) return back('abgebrochen');
 
@@ -126,9 +134,9 @@ async function callback(request, url, env) {
   });
   if (!response.ok) return back('abgebrochen');
   const { access_token: token, expires_in: seconds } = await response.json();
-  if (!(await councilMember(token, env))) return back('keine-rolle');
+  if (!(await guildMember(token, env))) return back('kein-mitglied');
   const maxAge = Math.min(Number(seconds) || 0, 7 * 86400);
-  return redirect('/admin.html', cookie('state', '', 0), cookie('lc', await seal({ token, exp: Date.now() + maxAge * 1000 }, env), maxAge));
+  return redirect(fromLoot ? '/' : '/admin.html', cookie('state', '', 0), cookie('lc', await seal({ token, exp: Date.now() + maxAge * 1000 }, env), maxAge));
 }
 
 async function readBody(request) {
@@ -204,6 +212,11 @@ export async function onRequest({ request, env }) {
     if (route === 'GET login') return login(url, env);
     if (route === 'GET callback') return await callback(request, url, env);
     if (route === 'POST logout') return new Response(null, { status: 204, headers: { 'set-cookie': cookie('lc', '', 0) } });
+
+    if (route === 'GET me') {
+      const member = (await signedIn(request, env))?.member;
+      return json(member ? { name: member.name, council: member.council } : null);
+    }
 
     const member = await requireCouncil(request, env);
     switch (route) {

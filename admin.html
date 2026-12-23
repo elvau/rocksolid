@@ -94,31 +94,6 @@
   <button id="save" type="button" class="primary">Speichern</button>
 </div></div>
 
-<dialog id="edit" aria-labelledby="edit-title">
-  <form id="edit-form">
-    <h2 id="edit-title"></h2>
-    <p id="edit-info" class="note"></p>
-    <div id="manual-fields" class="fields">
-      <label class="wide">Item <input id="e-item" maxlength="80"></label>
-      <label>Item-ID (Wowhead) <input id="e-itemID" inputmode="numeric" pattern="[0-9]*"></label>
-      <label>Raidtag <input id="e-date" type="date"></label>
-      <label>Boss <input id="e-boss" maxlength="80" list="bosses"></label>
-      <label>Instanz <input id="e-instance" maxlength="80" list="instance-names"></label>
-    </div>
-    <div class="fields">
-      <label>Spieler <input id="e-player" maxlength="60" list="player-names" autocomplete="off" required></label>
-      <label>Klasse <select id="e-class"></select></label>
-      <label>Antwort <select id="e-response"></select></label>
-      <label>Slot <select id="e-slot"></select></label>
-      <label>Raidgruppe <select id="e-raid"></select></label>
-    </div>
-    <label class="check" id="hidden-row"><input id="e-hidden" type="checkbox"> Auf der Lootseite ausblenden</label>
-    <p id="edit-msg" class="bad" role="status"></p>
-    <div class="row"><button class="primary">Übernehmen</button><button type="button" id="edit-reset">Original wiederherstellen</button>
-      <button type="button" id="edit-delete">Löschen</button><button type="button" id="edit-close">Abbrechen</button></div>
-  </form>
-</dialog>
-<datalist id="player-names"></datalist><datalist id="bosses"></datalist><datalist id="instance-names"></datalist>
 <script type="module" src="admin.js"></script>
 </body>
 </html>

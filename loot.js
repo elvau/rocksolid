@@ -136,14 +136,14 @@ export function raidDay({ date, time }) {
 // Legt die Korrekturen des Loot Council über die Daten aus dem Addon. Sie liegen getrennt
 // vom Bestand, damit der nächste Sync sie nicht überschreibt:
 //   added:  { id: Vergabe }   von Hand nachgetragen
-//   awards: { id: { player, class, response, slot, raid, hidden, by, at } }   nur geänderte Felder
+//   awards: { id: { player, class, response, slot, raid, hidden, note, by, at } }   nur geänderte Felder und Kommentar
 export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidden = false } = {}) {
   return [...entries, ...Object.values(added)]
     .map((entry) => {
-      const { raid, hidden, by, at, ...fields } = awards[entry.id] ?? {};
+      const { raid, hidden, by, at, note, ...fields } = awards[entry.id] ?? {};
       const manual = Object.hasOwn(added, entry.id);
       const edited = Object.hasOwn(awards, entry.id);
-      return { ...entry, ...fields, ...(raid && { fixedRaid: raid }), hidden: Boolean(hidden), manual, edited };
+      return { ...entry, ...fields, ...(raid && { fixedRaid: raid }), hidden: Boolean(hidden), manual, edited, ...(edited && { change: { by, at, note } }) };
     })
     .filter((entry) => keepHidden || !(entry.hidden || kindOf(entry) === null))
     .sort(newestFirst);

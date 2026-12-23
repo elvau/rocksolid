@@ -1,6 +1,7 @@
-import { CLASSES as CLASS_KEYS, RESPONSES, applyOps } from './council.js';
-import { SLOTS, applyEdits, assignRaids, kindOf, parse, raidDay } from './loot.js';
-import { $, classColor, className, day, fillSelect, h, itemLink, pip, plural } from './ui.js';
+import { applyOps } from './council.js';
+import { changeBadge, createEditor } from './edit.js';
+import { applyEdits, assignRaids, kindOf, parse, raidDay } from './loot.js';
+import { $, classColor, day, fillSelect, h, itemLink, pip, plural } from './ui.js';
 
 const LC_SITE = 'https://rocksolid-byd.pages.dev'; // nur hier läuft der Server
 const PAGE = 60;
@@ -12,7 +13,6 @@ let ops = []; // noch nicht gespeicherte Änderungen
 let state; // base + ops
 let awards = []; // alle Vergaben mit Korrekturen und Raid, auch ausgeblendete
 let limit = PAGE;
-let editing = null;
 
 const teamName = (id) => state.raids.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
 const original = (id) => state.loot.find((entry) => entry.id === id) ?? state.edits.added[id];
@@ -56,10 +56,6 @@ function render(groups) {
   const days = [...new Set(awards.map(raidDay))].sort().reverse();
   fillSelect('f-day', days.map((d) => [d, day(d)]));
   fillSelect('f-raid', [...state.raids.teams.map((team) => [team.id, team.name]), ['offen', 'Nicht zugeordnet']]);
-  const list = (id, key) => $(id).replaceChildren(...options([...new Set(awards.map(key))].filter(Boolean).sort().map((v) => [v])));
-  list('player-names', (e) => e.player);
-  list('bosses', (e) => e.boss);
-  list('instance-names', (e) => e.instance);
   renderAwards();
   renderTeams(state.raids.teams);
   renderGroups(groups);
@@ -81,79 +77,22 @@ function renderAwards() {
   $('awards').replaceChildren(...list.slice(0, limit).map((entry) => {
     const before = original(entry.id);
     const was = (key) => (entry[key] !== before[key] ? h('span', { class: 'was' }, `vorher ${before[key]}`) : null);
-    const meta = state.edits.awards[entry.id];
-    const tag = entry.hidden ? 'ausgeblendet' : entry.foreign ? 'fremder Raid' : entry.manual ? 'nachgetragen' : entry.edited ? 'angepasst' : '';
     return h('li', { class: entry.hidden || entry.foreign ? 'is-hidden' : '' },
       h('small', { class: 'date' }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' })),
       h('div', {}, h('b', { style: classColor(entry.class) }, entry.player), was('player')),
       h('div', { class: 'item' }, itemLink(entry), h('small', {}, [entry.slot, entry.boss].filter(Boolean).join(' · '))),
       h('div', {}, h('span', { class: 'answer' }, pip(kindOf(entry)), entry.response), was('response')),
       h('div', {}, entry.hidden || entry.foreign ? '' : teamName(entry.raid),
-        tag && h('span', { class: 'tag', title: meta?.by ? `${meta.by}, ${meta.at.replace('T', ' ')} UTC` : null }, tag)),
+        entry.foreign ? h('span', { class: 'tag' }, 'fremder Raid') : null, ' ', changeBadge(entry, state)),
       h('button', { type: 'button', 'aria-label': `${entry.item} für ${entry.player} bearbeiten`, onclick: () => openEdit(entry) }, 'Bearbeiten'));
   }));
   $('more').hidden = list.length <= limit;
 }
 
-// Bearbeiten und Nachtragen
-function openEdit(entry) {
-  const manual = !entry || entry.manual;
-  editing = entry ? { id: entry.id, manual } : { id: `m-${Date.now()}`, manual, isNew: true };
-  const value = entry ?? {
-    player: '', class: 'DRUID', response: 'Major Upgrade', slot: 'Kopf', date: $('f-day').value || (awards[0] ? raidDay(awards[0]) : ''),
-    raid: $('f-raid').value, item: '', itemID: '', boss: '', instance: awards[0]?.instance ?? '',
-  };
-  const before = entry && original(entry.id);
-
-  $('edit-title').textContent = entry ? entry.item : 'Vergabe nachtragen';
-  $('edit-info').textContent = entry && !manual
-    ? `${day(entry.date)}${entry.time ? `, ${entry.time} Uhr` : ''} · ${entry.boss} · im Addon: ${before.player}, ${before.response}` : '';
-  $('manual-fields').hidden = !manual;
-  $('hidden-row').hidden = manual;
-  $('edit-reset').hidden = manual || !entry.edited;
-  $('edit-delete').hidden = !manual || !entry;
-  $('edit-msg').textContent = '';
-
-  $('e-class').replaceChildren(...options(CLASS_KEYS.map((key) => [key, className(key)])));
-  $('e-slot').replaceChildren(...options(SLOTS.map((slot) => [slot])));
-  $('e-response').replaceChildren(...options([...new Set([...RESPONSES, before?.response, value.response].filter(Boolean))].map((r) => [r])));
-  $('e-raid').replaceChildren(...options([...(manual ? [] : [['', 'Automatisch']]), ...state.raids.teams.map((team) => [team.id, team.name])]));
-  for (const key of ['player', 'class', 'response', 'slot', 'item', 'itemID', 'date', 'boss', 'instance']) $(`e-${key}`).value = value[key] ?? '';
-  $('e-raid').value = manual ? value.raid : (state.edits.awards[entry.id]?.raid ?? '');
-  if ($('e-raid').selectedIndex < 0) $('e-raid').selectedIndex = 0;
-  $('e-hidden').checked = Boolean(entry?.hidden);
-  $('e-item').required = $('e-date').required = $('e-instance').required = manual;
-  $('edit').showModal();
-}
-
-function finish(op) {
-  try {
-    addOp(op);
-    $('edit').close();
-  } catch (error) {
-    $('edit-msg').textContent = error.message;
-  }
-}
-
-$('e-player').addEventListener('change', () => {
-  const known = awards.find((entry) => entry.player === $('e-player').value.trim());
-  if (known) $('e-class').value = known.class;
-});
-$('edit-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const value = (key) => $(`e-${key}`).value.trim();
-  const fields = Object.fromEntries(['player', 'class', 'response', 'slot'].map((key) => [key, value(key)]));
-  if (editing.manual) {
-    const more = Object.fromEntries(['item', 'itemID', 'date', 'boss', 'instance', 'raid'].map((key) => [key, value(key)]));
-    finish({ type: 'add', id: editing.id, entry: { ...fields, ...more } });
-  } else {
-    finish({ type: 'award', id: editing.id, patch: { ...fields, ...(value('raid') && { raid: value('raid') }), ...($('e-hidden').checked && { hidden: true }) } });
-  }
-});
-$('edit-reset').addEventListener('click', () => finish({ type: 'award', id: editing.id, patch: {} }));
-$('edit-delete').addEventListener('click', () => finish({ type: 'remove', id: editing.id }));
-$('edit-close').addEventListener('click', () => $('edit').close());
-$('new').addEventListener('click', () => openEdit(null));
+const openEdit = createEditor({ source: () => ({ state, awards }), submit: addOp, action: 'Übernehmen' });
+$('new').addEventListener('click', () => openEdit(null, {
+  ...($('f-day').value && { date: $('f-day').value }), raid: $('f-raid').value,
+}));
 
 // Raids
 function teamRow(team) {
@@ -352,7 +291,7 @@ function showTab() {
 addEventListener('hashchange', showTab);
 
 const REASONS = {
-  '#keine-rolle': 'Dein Discord-Konto hat die LC-Rolle nicht. Lass sie dir auf dem Gilden-Discord geben und melde dich neu an.',
+  '#kein-mitglied': 'Dein Discord-Konto ist nicht auf dem Gilden-Discord.',
   '#abgebrochen': 'Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.',
 };
 if (location.hostname.endsWith('.github.io')) location.replace(`${LC_SITE}/admin.html`);

@@ -1,3 +1,5 @@
+.wip{margin:18px 0 0;padding:10px 14px;border:1px solid var(--bis);border-radius:6px;background:var(--raise)}
+.wip b{color:var(--bis)}
 #stand{margin:18px 0 0}
 section{padding-top:22px}
 #players{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}

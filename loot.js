@@ -62,14 +62,9 @@ function slotOf(raw) {
   return SLOT_BY_RAW.get(raw.slot ?? raw.equipLoc) ?? 'Sonstiges';
 }
 
-// "Onyxia's Lair (40)" und "Onyxia's Lair" sind dieselbe Instanz.
-export const instanceName = (entry) => entry.instance.replace(/ \(\d+\)$/, '');
-
-// Zusatzloot (extra) kommt aus Instanzen, die laut raids.json nicht zählen, siehe assignRaids.
 export function kindOf(entry) {
   const response = String(entry.response ?? '');
   if (String(entry.isAwardReason) === 'true' || JUNK.test(response)) return null;
-  if (entry.extra) return 'extra';
   return KINDS.find(([, pattern]) => pattern.test(response))?.[0] ?? 'other';
 }
 
@@ -159,7 +154,7 @@ export function applyEdits(entries, { added = {}, awards = {} } = {}, { keepHidd
 //   3. Vertretung: die Gewinner haben deutlich überwiegend denselben Stammraid
 //   4. nur ohne Lootmeister: an dem Tag gab es überhaupt nur einen Raid
 // Sonst bleibt die Gruppe offen (raid = ''). Eine Korrektur an der einzelnen Vergabe geht immer vor.
-export function assignRaids(entries, { teams = [], overrides = {}, extra = [] } = {}) {
+export function assignRaids(entries, { teams = [], overrides = {} } = {}) {
   const teamOf = new Map(teams.flatMap((team) => team.owners.map((owner) => [owner, team.id])));
 
   // Bei persönlichem Loot steht der Gewinner selbst als Owner drin. Lootmeister ist nur,
@@ -224,11 +219,26 @@ export function assignRaids(entries, { teams = [], overrides = {}, extra = [] } 
       .map((entry) => ({
         ...entry,
         raid: isFixed(entry) ? entry.fixedRaid : raidOf.get(entry.id).raid,
-        extra: extra.includes(instanceName(entry)),
       }))
       .filter((entry) => entry.raid !== 'ignore'),
     groups: [...groups.values()].sort((a, b) => b.key.localeCompare(a.key)),
   };
+}
+
+// "Onyxia's Lair (40)" und "Onyxia's Lair" sind dieselbe Instanz.
+export const instanceName = (entry) => entry.instance.replace(/ \(\d+\)$/, '') || 'Ohne Instanz';
+
+// Vorne steht die Instanz, in der zuletzt am meisten verteilt wurde (vier Wochen bis zum jüngsten Loot).
+// So rückt eine neue Raidinstanz von allein nach vorn, und kleine wie Onyxia bleiben hinten.
+export function instances(entries) {
+  const time = (entry) => Date.parse(raidDay(entry));
+  const newest = Math.max(...entries.map(time));
+  const count = new Map();
+  for (const entry of entries) {
+    const name = instanceName(entry);
+    count.set(name, (count.get(name) ?? 0) + (newest - time(entry) <= 28 * 86400_000 ? 1 : 0));
+  }
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
 }
 
 export function byPlayer(entries) {
@@ -237,7 +247,7 @@ export function byPlayer(entries) {
     let row = players.get(entry.player);
     if (!row) {
       row = { player: entry.player, class: entry.class, last: '', total: 0, items: [] };
-      for (const kind of [...COUNTED, 'off', 'extra', 'other']) row[kind] = 0;
+      for (const kind of [...COUNTED, 'off', 'other']) row[kind] = 0;
       players.set(entry.player, row);
     }
     const kind = kindOf(entry);
@@ -251,7 +261,7 @@ export function byPlayer(entries) {
   return [...players.values()];
 }
 
-// Offspec, Zusatzloot und Sonstige gehen bewusst nie in die Reihenfolge ein.
+// Offspec und Sonstige gehen bewusst nie in die Reihenfolge ein.
 export function sortPlayers(rows, key = 'total', dir = -1) {
   const cmp = (a, b, k) => (typeof a[k] === 'number' ? a[k] - b[k] : a[k].localeCompare(b[k], 'de'));
   return [...rows].sort((a, b) => {

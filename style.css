@@ -52,7 +52,6 @@ button:hover{border-color:var(--dim)}
 .pip.minor{height:11px;background:var(--minor)}
 .pip.off,.pip.other{height:11px;border:1.5px solid #9db3ac}
 .pip.other{border-style:dotted}
-.pip.extra{height:11px;background:#6d877f}
 .chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .chip{display:inline-flex;align-items:flex-end;gap:6px;min-height:28px;padding:4px 9px 4px 7px;border-radius:5px;background-color:#21403e!important;font-size:15px;line-height:20px;text-decoration:none;white-space:nowrap}
 .chips .chip{color:var(--ink)!important}
@@ -60,9 +59,14 @@ button:hover{border-color:var(--dim)}
 /* Wowhead setzt das Item-Icon als Hintergrundbild samt eigenem Innenabstand. */
 .chips .chip[style*=background]{padding-left:28px!important;background-position:7px 50%!important;background-repeat:no-repeat!important}
 .chip .pip{width:7px}
-.chips :is(.off,.extra,.other).chip{background-color:transparent!important;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)!important}
+.chips :is(.off,.other).chip{background-color:transparent!important;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)!important}
 .chips .gap{margin-left:8px}
 
+#instances{display:flex;flex-wrap:wrap;gap:10px;padding-top:28px}
+#instances a{display:grid;flex:0 1 230px;padding:12px 20px 14px;border:1px solid var(--line);border-bottom:4px solid var(--line);border-radius:8px;background:var(--raise);color:var(--dim);font:600 26px/1.15 Grenze,serif;text-decoration:none}
+#instances small{font:400 16px/1.4 "Alegreya Sans",sans-serif;color:var(--dim)}
+#instances a:hover{color:var(--ink)}
+#instances a[aria-current]{border-bottom-color:var(--link);color:var(--ink)}
 .switch{display:flex;flex-wrap:wrap;gap:8px;padding-top:20px}
 .switch a{display:flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font-size:19px;font-weight:500;text-decoration:none}
 .switch a:hover{border-color:var(--dim)}
@@ -77,7 +81,6 @@ th{padding:0;text-align:left;font-weight:500;color:var(--dim);font-size:15px;bor
 th>span,th button{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;border:0;background:none}
 th[aria-sort] button{color:var(--ink);font-weight:700}
 td{padding:9px 10px;border-bottom:1px solid var(--line)}
-.arrow{font-style:normal;white-space:pre}
 .num{text-align:right;font-variant-numeric:lining-nums tabular-nums}
 td.total{font-size:22px;font-weight:700;line-height:1}
 td.zero,td.muted{color:var(--dim)}
@@ -124,13 +127,13 @@ dialog .check input{width:20px;height:20px}
 [hidden]{display:none!important}
 
 @media(max-width:760px){
+  #instances a{flex:1 1 150px;padding:10px 14px 11px;font-size:22px}
   #players{display:block}
   #players thead,#players tbody{display:block}
   #players thead tr,.row-player{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),44px)}
   #players thead .c-pips,#players .c-last{display:none}
   th{font-size:13px}
   th button,th>span{flex-wrap:wrap;gap:0;padding:0;align-content:center}
-  th .arrow{width:100%;line-height:.6}
   .num :is(button,span){justify-content:flex-end;text-align:right}
   .row-player{border-bottom:1px solid var(--line);padding:6px 0}
   .row-player td{border:0;padding:4px 0;align-self:center}

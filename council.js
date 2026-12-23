@@ -82,14 +82,6 @@ const OPS = {
     return `Raidtag ${key.replace('|', ', ')} zugeordnet`;
   },
 
-  // Loot aus dieser Instanz bleibt sichtbar, zählt aber nicht (extra) oder wieder normal.
-  instance(state, { name, extra }) {
-    text(name, 'Instanz');
-    const others = state.raids.extra.filter((other) => other !== name);
-    state.raids.extra = extra === true ? [...others, name].sort() : others;
-    return `${name} ${extra === true ? 'zählt nicht mehr' : 'zählt wieder'}`;
-  },
-
   teams(state, { teams }) {
     if (!Array.isArray(teams) || !teams.length || teams.length > 6) fail('Es braucht einen bis sechs Raids.');
     const clean = teams.map((team) => ({
@@ -125,7 +117,7 @@ export function normalize({ loot, edits, raids }) {
   return {
     loot,
     edits: { added: edits?.added ?? {}, awards: edits?.awards ?? {} },
-    raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {}, extra: raids?.extra ?? [] },
+    raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {} },
   };
 }
 

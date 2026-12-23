@@ -1,9 +1,12 @@
-import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
+import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
 import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, load, pip, plural, wowhead } from './ui.js';
 
 const DAYS_SHOWN = 8;
 
-let entries = []; // mit Korrekturen und Raid-Zuordnung
+let all = []; // mit Korrekturen und Raid-Zuordnung
+let entries = []; // davon die gewählte Instanz
+let names = []; // alle Instanzen, wichtigste zuerst
+let instance = '';
 let config = { teams: [], overrides: {} };
 let raid = '';
 let sort = { key: 'total', dir: -1 };
@@ -41,7 +44,6 @@ function filtered() {
   return entries.filter((entry) =>
     (!raid || entry.raid === (raid === 'offen' ? '' : raid)) &&
     (!$('f-day').value || raidDay(entry) === $('f-day').value) &&
-    (!$('f-instance').value || entry.instance === $('f-instance').value) &&
     (!$('f-class').value || entry.class === $('f-class').value) &&
     (!$('f-slot').value || entry.slot === $('f-slot').value) &&
     (!text || `${entry.player}\n${entry.item}`.toLocaleLowerCase('de').includes(text)));
@@ -51,8 +53,6 @@ function renderPlayers(list) {
   // BiS und Sonstige bekommen erst eine Spalte bzw. Legende, wenn es sie in den Daten gibt.
   const has = (kind) => entries.some((entry) => kindOf(entry) === kind);
   const counted = COUNTED.filter((kind) => kind !== 'bis' || has('bis'));
-  const extra = has('extra');
-  const columns = counted.length + (extra ? 6 : 5);
   const count = (kind) => list.filter((entry) => kindOf(entry) === kind).length;
 
   $('legend').replaceChildren(
@@ -69,7 +69,7 @@ function renderPlayers(list) {
           render();
           $(`sort-${key}`).focus();
         },
-      }, label, active ? h('i', { class: 'arrow' }, sort.dir < 0 ? ' ▾' : ' ▴') : null));
+      }, label, active ? (sort.dir < 0 ? ' ▾' : ' ▴') : ''));
   };
   $('players').tHead.replaceChildren(h('tr', {},
     header('player', 'Spieler'),
@@ -77,12 +77,11 @@ function renderPlayers(list) {
     header('total', 'Gesamt', 'num'),
     ...counted.map((kind) => header(kind, KIND_LABEL[kind], 'num')),
     h('th', { scope: 'col', class: 'num' }, h('span', { title: 'Zählt nicht zur Sortierung' }, 'Offspec')),
-    extra ? header('extra', 'Zusatz', 'num') : null,
     header('last', 'Letzter Loot', 'num c-last')));
 
   const rows = sortPlayers(byPlayer(list), sort.key, sort.dir);
   const body = $('players').tBodies[0];
-  $('players').style.setProperty('--n', columns - 3);
+  $('players').style.setProperty('--n', counted.length + 2);
   body.replaceChildren(...rows.flatMap((row) => {
     const isOpen = open.has(row.player);
     const toggle = () => {
@@ -104,20 +103,18 @@ function renderPlayers(list) {
       num(row.total, 'total'),
       ...counted.map((kind) => num(row[kind])),
       num(row.off, 'muted'),
-      extra ? num(row.extra, 'muted') : null,
       h('td', { class: 'num c-last muted' }, row.last ? day(row.last) : '–'));
     if (!isOpen) return [line];
-    return [line, h('tr', { class: 'detail' }, h('td', { colspan: columns },
+    return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 },
       h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
         pip(kindOf(entry)), h('span', { class: 'slot' }, entry.slot), h('div', {}, itemLink(entry)),
         h('span', { class: 'boss-name' }, [entry.boss, entry.response, entry.edited && 'vom LC angepasst'].filter(Boolean).join(' · ')),
         h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' }))))))) ];
   }));
-  if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: columns }, 'Kein Loot für diese Filter.')));
+  if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: counted.length + 5 }, 'Kein Loot für diese Filter.')));
 
   $('notes').textContent = [
     'Gesamt zählt nur BiS, Major und Minor; Offspec/PVP beeinflusst die Reihenfolge nicht.',
-    extra ? `Zusatzloot aus ${[...new Set(entries.filter((e) => e.extra).map(instanceName))].join(', ')} zählt ebenfalls nicht.` : '',
     has('other') ? 'Sonstige sind Vergaben ohne verwertbare Antwort, etwa wenn der Spieler offline war. Auch sie zählen nicht.' : '',
     'Wer noch nichts bekommen hat, steht nicht im Export und fehlt deshalb hier.',
   ].filter(Boolean).join(' ');
@@ -129,8 +126,7 @@ function renderDays(list) {
   $('days').replaceChildren(...shown.map(([, loot]) => h('article', { class: 'day' },
     h('h3', {}, day(raidDay(loot[0]), { weekday: 'short', day: 'numeric', month: 'long' }),
       h('small', { class: 'team' }, teamName(loot[0].raid)),
-      h('small', {}, plural(loot.length, 'Item', 'Items')),
-      h('small', {}, groupBy(loot, (entry) => entry.instance).map(([name]) => name).join(', '))),
+      h('small', {}, plural(loot.length, 'Item', 'Items'))),
     h('div', { class: 'bosses' }, ...groupBy(loot, (entry) => entry.boss).map(([boss, drops]) => h('div', { class: 'boss' },
       h('h4', {}, boss || 'Unbekannter Boss'),
       h('ul', {}, ...drops.map((entry) => h('li', {},
@@ -140,29 +136,39 @@ function renderDays(list) {
   $('more').hidden = shown.length === days.length;
 }
 
+// Raid und Instanz stehen in der Adresse, damit man sie direkt verlinken kann, z. B. #do-so/onyxias-lair.
+const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-');
+const link = (raidId, name) => `#${raidId || 'alle'}${name === names[0] ? '' : `/${slug(name)}`}`;
+
+function renderInstances() {
+  $('instances').replaceChildren(...names.map((name) =>
+    h('a', { href: link(raid, name), 'aria-current': name === instance ? 'true' : null },
+      name, h('small', {}, plural(all.filter((entry) => instanceName(entry) === name).length, 'Item', 'Items')))));
+}
+
 function renderRaids() {
   const options = [['', 'Alle Raids'], ...config.teams.map((team) => [team.id, team.name])];
   if (entries.some((entry) => !entry.raid)) options.push(['offen', 'Nicht zugeordnet']);
   if (!options.some(([id]) => id === raid)) raid = '';
   $('raids').replaceChildren(...options.map(([id, label]) =>
-    h('a', { href: `#${id || 'alle'}`, 'aria-current': id === raid ? 'true' : null }, label)));
+    h('a', { href: link(id, instance), 'aria-current': id === raid ? 'true' : null }, label)));
 }
 
 function render() {
+  renderRaids(); // setzt einen Raid zurück, den es in dieser Instanz nicht gibt
+  renderInstances();
   const list = filtered();
-  renderRaids();
   renderPlayers(list);
   renderDays(list);
   // Wowhead färbt die Links nach Qualität und setzt Icons davor. Hover funktioniert auch ohne diesen Aufruf.
   window.$WowheadPower?.refreshLinks?.();
 }
 
-function setEntries(next) {
-  entries = next;
+function showInstance() {
+  entries = all.filter((entry) => instanceName(entry) === instance);
   const unique = (key) => [...new Set(entries.map(key))].filter(Boolean);
   const days = unique(raidDay).sort().reverse();
   fillSelect('f-day', days.map((d) => [d, day(d)]));
-  fillSelect('f-instance', unique((e) => e.instance).sort().map((name) => [name, name]));
   fillSelect('f-class', unique((e) => e.class).map((key) => [key, className(key)]).sort((a, b) => a[1].localeCompare(b[1], 'de')));
   fillSelect('f-slot', SLOTS.filter((slot) => entries.some((e) => e.slot === slot)).map((slot) => [slot, slot]));
   $('stand').textContent = days.length
@@ -177,9 +183,13 @@ $('filters').addEventListener('submit', (event) => event.preventDefault());
 $('filters').addEventListener('reset', () => setTimeout(render));
 $('more').addEventListener('click', () => { allDays = true; render(); });
 
-// Raid-Auswahl steht in der Adresse, damit man z. B. #do-so direkt verlinken kann.
-const readHash = () => { raid = location.hash.slice(1).replace(/^alle$/, ''); };
-addEventListener('hashchange', () => { readHash(); render(); });
+function readHash() {
+  const [raidId, wanted] = location.hash.slice(1).split('/');
+  raid = raidId.replace(/^alle$/, '');
+  instance = names.find((name) => slug(name) === wanted) ?? names[0];
+  showInstance();
+}
+addEventListener('hashchange', readHash);
 
 // Eigener kleiner Tooltip, falls Wowhead nicht lädt (Adblocker, offline).
 document.addEventListener('pointerover', (event) => {
@@ -197,10 +207,11 @@ document.addEventListener('pointermove', (event) => {
 try {
   const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map((name) => load(`data/${name}.json`)));
   config = { overrides: {}, ...JSON.parse(raids) };
-  readHash();
   // merge() räumt auch dann auf, wenn jemand den rohen Export als loot.json hochlädt.
   const corrected = applyEdits(merge([], parse(loot)).entries, JSON.parse(edits));
-  setEntries(assignRaids(corrected, config).entries);
+  all = assignRaids(corrected, config).entries;
+  names = instances(all);
+  readHash();
 } catch (error) {
   $('stand').textContent = `Lootdaten konnten nicht geladen werden (${error.message})`;
 }

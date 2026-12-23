@@ -1,7 +1,3 @@
-.bar{background:#173f3f}
-.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:18px}
-.bar h1{font-size:34px;margin-right:auto}
-.bar h1,.bar span{text-shadow:none}
 #me{color:var(--dim)}
 #gate{padding-block:64px;max-width:60ch}
 #gate-text{font-size:20px}

@@ -1,14 +1,9 @@
 import { changeBadge, createEditor } from './edit.js';
-import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
-import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, load, pip, plural, wowhead } from './ui.js';
+import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, raidDay, sortPlayers } from './loot.js';
+import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, pip, plural, wowhead } from './ui.js';
+import { account, loadState, restoreView, save } from './session.js';
 
 const DAYS_SHOWN = 8;
-// Live-Stand vom Server. Antwortet er nicht, gilt die tägliche Sicherung im Repo. GitHub Pages holt sie direkt aus
-// dem Repo, weil die Sicherung dort keine neue Veröffentlichung auslöst.
-const ON_GITHUB = location.hostname.endsWith('.github.io');
-const SERVER = ON_GITHUB ? 'https://rocksolid-byd.pages.dev/' : '';
-const LIVE = `${SERVER}api/loot`;
-const BACKUP = ON_GITHUB ? 'https://raw.githubusercontent.com/elvau/rocksolid/main/data/' : 'data/';
 
 let all = []; // mit Korrekturen und Raid-Zuordnung
 let entries = []; // davon die gewählte Instanz
@@ -223,21 +218,6 @@ document.addEventListener('pointermove', (event) => {
   tip.style.top = `${Math.max(8, event.clientY - tip.offsetHeight - 12)}px`;
 });
 
-async function loadData() {
-  try {
-    const response = await fetch(LIVE, { cache: 'no-cache', signal: AbortSignal.timeout(6000) });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const { loot, edits, raids } = await response.json();
-    return { loot: merge([], loot).entries, edits, raids };
-  } catch (error) {
-    console.warn('Live-Daten nicht erreichbar, nehme die Sicherung.', error);
-    live = false;
-    const [loot, edits, raids] = await Promise.all(['loot', 'edits', 'raids'].map((name) => load(`${BACKUP}${name}.json`)));
-    // merge() räumt auch dann auf, wenn jemand den rohen Export als loot.json hochlädt.
-    return { loot: merge([], parse(loot)).entries, edits: JSON.parse(edits), raids: JSON.parse(raids) };
-  }
-}
-
 function setState(next) {
   state = next;
   config = { overrides: {}, ...state.raids };
@@ -245,56 +225,24 @@ function setState(next) {
   names = instances(all);
 }
 
-// Anmeldung und Bearbeiten. Das Cookie gilt nur bei Cloudflare, von GitHub Pages führt der Link deshalb dorthin.
-async function api(path, body) {
-  const response = await fetch(`api/${path}`, body && {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }).catch(() => { throw new Error('Keine Verbindung. Nichts gespeichert.'); });
-  const data = await response.json().catch(() => null);
-  if (response.status === 401) throw new Error('Deine Anmeldung ist abgelaufen. Bitte neu anmelden, nichts wurde gespeichert.');
-  if (!response.ok) throw new Error(data?.error ?? `Der Server antwortet mit HTTP ${response.status}.`);
-  return data;
-}
-
 const openEdit = createEditor({
   action: 'Speichern',
   source: () => ({ state, awards: all }),
   submit: async (op) => {
-    const { me: name, ...next } = await api('save', { ops: [op] });
-    setState(next);
+    setState(await save(op));
     showInstance();
   },
 });
 
-const LOGIN_ERROR = { 'kein-mitglied': 'Dein Discord-Konto ist nicht auf dem Gilden-Discord.', abgebrochen: 'Die Anmeldung hat nicht geklappt.' };
-const RETURN = 'nach-anmeldung';
-function renderAccount(message = '') {
-  $('account').replaceChildren(...(me ? [
-    h('span', {}, me.name, me.council ? ' (LC)' : ''),
-    h('button', { type: 'button', onclick: async () => { await fetch('api/logout', { method: 'POST' }); location.reload(); } }, 'Abmelden'),
-  ] : [
-    message && h('span', { role: 'status' }, message),
-    h('a', { class: 'button', href: `${SERVER}api/login?seite=loot`, onclick: () => { try { sessionStorage.setItem(RETURN, location.hash); } catch { /* siehe unten */ } } }, 'Mit Discord anmelden'),
-  ].filter(Boolean)));
-}
-async function loadAccount() {
-  const reason = new URLSearchParams(location.search).get('login');
-  if (reason) history.replaceState(null, '', location.pathname + location.hash);
-  if (!ON_GITHUB) me = await api('me').catch(() => null);
-  renderAccount(LOGIN_ERROR[reason]);
+restoreView();
+account('loot').then((member) => {
+  me = member;
   if (me && all.length) render();
-}
-
-// Nach der Anmeldung wieder dieselbe Raidgruppe und Instanz zeigen.
+});
 try {
-  const before = sessionStorage.getItem(RETURN);
-  sessionStorage.removeItem(RETURN);
-  if (before && !location.hash) history.replaceState(null, '', before);
-} catch { /* Speicher gesperrt: dann eben die Startansicht */ }
-
-loadAccount();
-try {
-  setState(await loadData());
+  const loaded = await loadState();
+  live = loaded.live;
+  setState(loaded.state);
   readHash();
 } catch (error) {
   $('stand').textContent = `Lootdaten konnten nicht geladen werden (${error.message})`;

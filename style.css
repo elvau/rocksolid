@@ -27,6 +27,16 @@ header h1{text-shadow:0 2px 10px #123}
 
 #account{position:absolute;top:18px;right:max(16px,4vw);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:flex-end;text-shadow:0 1px 6px #123}
 
+.pages{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:18px}
+.pages a{padding:4px 0;color:var(--ink);font-size:19px;font-weight:500;text-decoration:none;border-bottom:2px solid transparent;text-shadow:0 1px 6px #123}
+.pages a:hover,.pages a[aria-current]{border-color:var(--link)}
+.bar{background:#173f3f}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:18px}
+.bar h1{font-size:34px;margin-right:auto}
+.bar h1,.bar span{text-shadow:none}
+.bar #account{position:static;margin:0}
+.bar .pages{margin:0}
+
 section{padding-block:36px 12px}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select,input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--raise);padding:0 14px}

@@ -53,6 +53,7 @@ test.beforeEach(() => {
   files = {
     'data/loot.json': [entry],
     'data/edits.json': { added: {}, awards: { '1-0': { response: 'Minor Upgrade', by: 'Lilly', at: '2026-12-21T10:00' } } },
+    'data/bis.json': { lists: {}, players: {} },
     'data/raids.json': { teams: [{ id: 'a', name: 'A', owners: ['L'] }], overrides: { '2026-12-20|L': 'a' } },
   };
   const ASSETS = { fetch: async (url) => Response.json(files[url.pathname.slice(1)]) };
@@ -99,7 +100,7 @@ test('Einrichten übernimmt die Dateien vollständig, aber nur einmal', async ()
   }
   const done = await call('POST', 'setup', { cookie, body: {} });
   assert.equal((await done.json()).done, 'Vergaben 1, Korrekturen 1, Raidgruppen 1');
-  assert.deepEqual(await publicState(), { loot: files['data/loot.json'], edits: files['data/edits.json'], raids: files['data/raids.json'] });
+  assert.deepEqual(await publicState(), { loot: files['data/loot.json'], edits: files['data/edits.json'], raids: files['data/raids.json'], bis: files['data/bis.json'] });
 
   await save(cookie, ops);
   assert.equal((await call('POST', 'setup', { cookie, body: {} })).status, 409);

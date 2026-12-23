@@ -1,6 +1,8 @@
 // Änderungen des Loot Council. Dieselbe Funktion läuft im Browser (Vorschau) und auf dem Server
 // (Prüfung und Speichern). Der Server vertraut dem Browser nicht, deshalb wird hier alles geprüft.
+import { SPECS, TARGETS } from './bis.js';
 import { SLOTS, kindOf, merge } from './loot.js';
+import { className } from './ui.js';
 
 export const CLASSES = ['DRUID', 'HUNTER', 'MAGE', 'PALADIN', 'PRIEST', 'ROGUE', 'SHAMAN', 'WARLOCK', 'WARRIOR'];
 export const RESPONSES = ['BiS', 'Major Upgrade', 'Minor Upgrade', 'Offspec/PVP'];
@@ -111,6 +113,38 @@ const OPS = {
     return 'Raidgruppen angepasst';
   },
 
+  // BiS-Liste einer Spec: Variante von WoWSims und abweichende Slots. Ohne beides gilt wieder WoWSims allein.
+  bisList(state, { spec, variant = '', slots = {}, note }, stamp) {
+    if (!Object.hasOwn(SPECS, spec)) fail('Unbekannte Spec.');
+    const variants = SPECS[spec].variants.map(([id]) => id);
+    if (variant && !variants.includes(variant)) fail('Unbekannte Liste.');
+    const clean = {};
+    for (const [slot, id] of Object.entries(slots)) {
+      if (!TARGETS.includes(slot) || !Number.isSafeInteger(id) || id < 0 || id > 1e7) fail('Item ist ungültig.');
+      clean[slot] = id;
+    }
+    const what = `BiS-Liste ${className(SPECS[spec].class)} ${SPECS[spec].name}`;
+    if (!note && !Object.keys(clean).length && (!variant || variant === variants[0])) {
+      delete state.bis.lists[spec];
+      return `${what} zurückgesetzt`;
+    }
+    state.bis.lists[spec] = { ...(variant && { variant }), slots: clean, note: comment(note), ...stamp };
+    return `${what} geändert (${Object.keys(clean).join(', ') || 'Variante'}): ${state.bis.lists[spec].note}`;
+  },
+
+  // Mainspec eines Spielers festlegen. Leer = wieder nach den Logs.
+  bisPlayer(state, { player, spec, note }, stamp) {
+    const name = FIELDS.player(player);
+    if (name === '__proto__') fail('Spieler ist ungültig.');
+    if (!spec) {
+      delete state.bis.players[name];
+      return `Mainspec von ${name} wieder automatisch`;
+    }
+    if (!Object.hasOwn(SPECS, spec)) fail('Unbekannte Spec.');
+    state.bis.players[name] = { spec, note: comment(note), ...stamp };
+    return `Mainspec von ${name} ist ${SPECS[spec].name}: ${state.bis.players[name].note}`;
+  },
+
   import(state, { list }) {
     if (!Array.isArray(list) || list.length > 5000) fail('Import ist ungültig.');
     const { entries, stats } = merge(state.loot, list);
@@ -129,11 +163,12 @@ export function applyOps(state, ops, stamp) {
   return { state: next, summary };
 }
 
-export function normalize({ loot, edits, raids }) {
+export function normalize({ loot, edits, raids, bis }) {
   return {
     loot,
     edits: { added: edits?.added ?? {}, awards: edits?.awards ?? {} },
     raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {} },
+    bis: { lists: bis?.lists ?? {}, players: bis?.players ?? {} },
   };
 }
 
@@ -142,4 +177,5 @@ export const FILES = {
   loot: ['data/loot.json', (loot) => `[\n${loot.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`],
   edits: ['data/edits.json', (edits) => `${JSON.stringify(edits, null, 1)}\n`],
   raids: ['data/raids.json', (raids) => `${JSON.stringify(raids, null, 2)}\n`],
+  bis: ['data/bis.json', (bis) => `${JSON.stringify(bis, null, 1)}\n`],
 };

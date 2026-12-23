@@ -23,7 +23,7 @@ export function h(tag, props = {}, ...children) {
     else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
     else el.setAttribute(key, value);
   }
-  el.append(...children.filter((child) => child != null));
+  el.append(...children.filter((child) => child != null && child !== false));
   return el;
 }
 

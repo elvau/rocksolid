@@ -27,12 +27,14 @@ function lootRecord(entry) {
   return lootRecords.get(entry);
 }
 
-function toRecords({ loot, edits, raids }) {
+function toRecords({ loot, edits, raids, bis }) {
   return new Map([...loot.map(lootRecord), ...[
     ...Object.entries(edits.added).map(([id, entry]) => ['added', id, entry]),
     ...Object.entries(edits.awards).map(([id, edit]) => ['award', id, edit]),
     ...Object.entries(raids.overrides).map(([key, raid]) => ['day', key, raid]),
     ['raids', 'teams', raids.teams],
+    ...Object.entries(bis.lists).map(([spec, list]) => ['bis-list', spec, list]),
+    ...Object.entries(bis.players).map(([name, player]) => ['bis-player', name, player]),
   ].map(([kind, id, value]) => [`${kind}\n${id}`, [kind, id, JSON.stringify(value)]])]);
 }
 
@@ -42,6 +44,7 @@ function toState(records) {
     loot: pick('loot').map(([, entry]) => entry).sort(newestFirst),
     edits: { added: Object.fromEntries(pick('added')), awards: Object.fromEntries(pick('award')) },
     raids: { teams: pick('raids')[0]?.[1], overrides: Object.fromEntries(pick('day')) },
+    bis: { lists: Object.fromEntries(pick('bis-list')), players: Object.fromEntries(pick('bis-player')) },
   });
 }
 

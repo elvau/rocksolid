@@ -9,7 +9,7 @@ const file = (name) => new URL(`../${FILES[name][0]}`, import.meta.url);
 const response = await fetch(`${SITE}/api/loot`, { signal: AbortSignal.timeout(30_000) });
 if (!response.ok) throw new Error(`Lootseite antwortet mit HTTP ${response.status}. Nichts gesichert.`);
 const state = await response.json();
-if (!Array.isArray(state.loot) || !state.edits?.awards || !state.edits.added || !state.raids?.teams?.length) {
+if (!Array.isArray(state.loot) || !state.edits?.awards || !state.edits.added || !state.raids?.teams?.length || !state.bis?.lists) {
   throw new Error('Unerwartete Daten. Nichts gesichert.');
 }
 const before = JSON.parse(await readFile(file('loot'), 'utf8')).length;

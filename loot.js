@@ -53,6 +53,7 @@ const TOKEN_SLOTS = {
   Füße: [279040, 279041, 279042],
 };
 const SLOT_BY_TOKEN = new Map(Object.entries(TOKEN_SLOTS).flatMap(([slot, ids]) => ids.map((id) => [id, slot])));
+export const isToken = (itemID) => SLOT_BY_TOKEN.has(itemID);
 const QUEST_ITEMS = new Set([18422, 18423]); // Kopf von Onyxia
 
 function slotOf(raw) {

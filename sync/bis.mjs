@@ -121,6 +121,8 @@ async function version() {
 
 // ---- Warcraft Logs ----
 
+const RULES = 2; // erhöhen, wenn sich ändert, welche Logs und Spieler zählen
+
 // Reihenfolge der Ausrüstung im Log. Hemd und Wappenrock zählen nicht.
 const LOG = ['Kopf', 'Hals', 'Schulter', null, 'Brust', 'Taille', 'Beine', 'Füße', 'Handgelenk', 'Hände',
   'Finger 1', 'Finger 2', 'Schmuck 1', 'Schmuck 2', 'Rücken', 'Waffenhand', 'Schildhand', 'Distanz', null];
@@ -162,10 +164,11 @@ export function addReport(players, report, known) {
 
 async function warcraftLogs() {
   const { WCL_CLIENT_ID: id, WCL_CLIENT_SECRET: secret } = process.env;
-  const old = await readData('gear', { reports: {}, players: {} });
+  const saved = await readData('gear', { reports: {}, players: {} });
+  const old = saved.rules === RULES ? saved : { reports: {}, players: {} }; // nach geänderten Regeln alles neu lesen
   if (!id || !secret) {
     console.log('::warning::WCL_CLIENT_ID und WCL_CLIENT_SECRET fehlen, die Ausrüstung bleibt auf dem alten Stand.');
-    return old;
+    return saved;
   }
   const { access_token: token } = await (await get('https://www.warcraftlogs.com/oauth/token', {
     method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials' }),
@@ -181,7 +184,8 @@ async function warcraftLogs() {
   };
 
   const loot = await readData('loot', []);
-  const known = new Set([...loot.map((entry) => entry.player), ...Object.keys(old.players)]);
+  // Zur Gilde zählt, wer Loot bekommen hat. Alle anderen Spieler hier würden nach und nach fremde Raids mitbringen.
+  const known = new Set(loot.map((entry) => entry.player));
   const since = Date.now() - KEEP_DAYS * DAY;
 
   // Nicht jeder Log hängt an der Gilde, deshalb auch die letzten Logs jedes Raiders.
@@ -221,13 +225,13 @@ async function warcraftLogs() {
     player.items.sort((a, b) => a - b);
   }
   // Aushilfen ohne Loot verschwinden, wenn sie vier Wochen nicht mehr dabei waren.
-  const winners = new Set(loot.map((entry) => entry.player));
-  for (const name of Object.keys(players)) if (!winners.has(name) && !Object.keys(players[name].days).length) delete players[name];
+  for (const name of Object.keys(players)) if (!known.has(name) && !Object.keys(players[name].days).length) delete players[name];
   const gear = {
     reports: Object.fromEntries(Object.entries(done).filter(([, end]) => end > since - 7 * DAY).sort()),
     players: byKey(players),
   };
-  await writeFile(file('gear'), `{"reports": ${JSON.stringify(gear.reports)},\n"players": ${rows(gear.players)}}\n`);
+  await writeFile(file('gear'), `{"rules": ${RULES},
+"reports": ${JSON.stringify(gear.reports)},\n"players": ${rows(gear.players)}}\n`);
   const { rateLimitData } = await query('{ rateLimitData { pointsSpentThisHour limitPerHour } }');
   console.log(`Warcraft Logs: ${reports.size} Logs, ${fresh.length} neu, davon ${ours} von uns, ${Object.keys(players).length} Spieler, ${Math.round(rateLimitData.pointsSpentThisHour)} von ${rateLimitData.limitPerHour} Punkten.`);
   return gear;

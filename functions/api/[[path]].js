@@ -4,12 +4,13 @@
 //   POST sync                      Loot-Sync, mit eigenem Schlüssel. Kann nur Vergaben einliefern.
 //   GET  login, callback           Anmeldung über Discord, für alle auf dem Gilden-Discord
 //   GET  me                        wer angemeldet ist und ob mit LC-Rolle
+//   GET, POST mine                 eigener Charakter und eigene BiS-Liste, für alle Angemeldeten
 //   alles andere                   nur mit LC-Rolle
 //
 // Einstellungen im Cloudflare-Projekt (nur "Production"), siehe README:
 //   DB  (D1-Datenbank),  DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID,
 //   DISCORD_ROLE_ID  (mehrere mit Komma),  SESSION_SECRET
-import { FILES, normalize } from '../../council.js';
+import { FILES, OWN_OPS, normalize } from '../../council.js';
 import { merge } from '../../loot.js';
 import { Conflict, Invalid, NotReady, change, createKey, history, listKeys, read, revokeKey, setup, useKey } from '../../store.js';
 
@@ -152,9 +153,20 @@ async function readBody(request) {
   }
 }
 
+// Eigene Anfrage, dazu für das LC die Anfragen aller.
+const requests = ({ members }, member) => ({ mine: members[member.discord] ?? null, ...(member.council && { members }) });
+
+async function own(request, env, member) {
+  const ops = (await readBody(request))?.ops;
+  if (!Array.isArray(ops) || !ops.every((op) => OWN_OPS.includes(op?.type))) throw new HttpError(403, 'Das darf nur das LC.');
+  const { state } = await change(env.DB, ops, member);
+  const { members, ...rest } = state;
+  return json({ me: member.name, ...rest, ...requests(state, member) });
+}
+
 // Öffentlicher Stand. Hat der Browser ihn schon, kostet die Nachfrage eine gelesene Zeile und keine Übertragung.
 async function publicLoot(request, env) {
-  const { version, state } = await read(env.DB);
+  const { version, state: { members, ...state } } = await read(env.DB); // members ist nicht öffentlich
   const headers = { etag: `"${version}"`, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' };
   if (request.headers.get('if-none-match')?.includes(version)) return new Response(null, { status: 304, headers });
   return new Response(JSON.stringify(state), { headers: { ...headers, 'content-type': 'application/json' } });
@@ -220,12 +232,18 @@ export async function onRequest({ request, env }) {
       return json(member ? { name: member.name, council: member.council } : null);
     }
 
+    if (route === 'GET mine' || route === 'POST mine') {
+      const member = (await signedIn(request, env))?.member;
+      if (!member) throw new HttpError(401, 'Bitte anmelden.');
+      return route === 'POST mine' ? await own(request, env, member) : json(requests((await read(env.DB)).state, member));
+    }
+
     const member = await requireCouncil(request, env);
     switch (route) {
       case 'GET data': return json({ me: member.name, ...(await read(env.DB)).state });
       case 'POST save': {
         const { state } = await change(env.DB, (await readBody(request))?.ops, member);
-        return json({ me: member.name, ...state });
+        return json({ me: member.name, ...state, ...requests(state, member) });
       }
       case 'POST setup': {
         const files = await readFiles(request, env);

@@ -37,10 +37,14 @@ async function api(path, body) {
 }
 
 // Speichert eine Änderung und gibt den neuen Stand zurück.
-export async function save(op) {
-  const { me, ...state } = await api('save', { ops: [op] });
+// path: "save" braucht die LC-Rolle, "mine" gilt nur für die eigene Liste.
+export async function save(op, path = 'save') {
+  const { me, ...state } = await api(path, { ops: [op] });
   return state;
 }
+
+// { mine, members }: eigene Anfrage, für das LC auch alle anderen.
+export const loadRequests = () => api('mine');
 
 const LOGIN_ERROR = { 'kein-mitglied': 'Dein Discord-Konto ist nicht auf dem Gilden-Discord.', abgebrochen: 'Die Anmeldung hat nicht geklappt.' };
 const RETURN = 'nach-anmeldung';

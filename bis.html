@@ -17,7 +17,7 @@
 
 <main class="wrap">
   <p id="stand" class="note" role="status">Daten werden geladen …</p>
-  <nav id="views" class="switch" aria-label="Ansicht"><a href="#spieler">Spieler</a><a href="#items">Items</a><a href="#listen">BiS-Listen</a></nav>
+  <nav id="views" class="switch" aria-label="Ansicht"><a href="#spieler">Spieler</a><a href="#items">Items</a><a href="#listen">BiS-Listen</a><a href="#meine">Meine Liste</a><a id="nav-anfragen" href="#anfragen" hidden>Anfragen</a></nav>
 
   <form id="filters" role="search">
     <label>Raidgruppe <select id="f-raid"></select></label>
@@ -32,6 +32,8 @@
     <label class="pick">Spec <select id="spec"></select></label>
     <div id="list"></div>
   </section>
+  <section id="view-meine" aria-label="Meine Liste" hidden><div id="mine"></div></section>
+  <section id="view-anfragen" aria-label="Anfragen" hidden><div id="requests"></div></section>
 </main>
 
 <footer><div class="wrap">

@@ -33,7 +33,92 @@ const FIELDS = {
   raid: (v, raids) => oneOf(v, raids.teams.map((team) => team.id), 'Raidgruppe'),
 };
 
+// Neben __proto__ sind alle Namen als Schlüssel unbedenklich.
+const playerName = (value) => (value === '__proto__' ? fail('Spieler ist ungültig.') : FIELDS.player(value));
+const specKey = (value) => (Object.hasOwn(SPECS, value) ? value : fail('Unbekannte Spec.'));
+function bisSlots(slots) {
+  const clean = {};
+  for (const [slot, id] of Object.entries(slots ?? {})) {
+    if (!TARGETS.includes(slot) || !Number.isSafeInteger(id) || id < 0 || id > 1e7) fail('Item ist ungültig.');
+    clean[slot] = id;
+  }
+  return clean;
+}
+
+// members: { Discord-ID: { name, player, ok, at, list, reply } }, nicht öffentlich.
+//   ok = wer vom LC den Charakter bestätigt hat, list = eigene Liste, die auf Freigabe wartet, reply = Antwort des LC
+const memberOf = (state, id) => (typeof id === 'string' && Object.hasOwn(state.members, id) ? state.members[id] : fail('Diese Anfrage gibt es nicht mehr.'));
+function confirmMember(state, id, stamp) {
+  const member = memberOf(state, id);
+  if (!member.player) fail('Es ist kein Charakter gewählt.');
+  for (const [other, entry] of Object.entries(state.members)) {
+    if (other === id || entry.player !== member.player) continue;
+    if (entry.ok) fail(`${member.player} ist schon ${entry.name} zugeordnet.`);
+    state.members[other] = { name: entry.name, player: '', at: entry.at, reply: `${member.player} gehört jemand anderem.` };
+  }
+  member.ok ||= stamp.by;
+  return member;
+}
+
+// Diese Änderungen darf jeder Angemeldete, aber nur für sich selbst. Alle anderen brauchen die LC-Rolle.
+export const OWN_OPS = ['claim', 'ownList'];
+
 const OPS = {
+  // „Das ist mein Charakter.“ Gilt erst, wenn das LC es bestätigt.
+  claim(state, { player }, stamp, discord) {
+    if (!/^\d{1,25}$/.test(discord)) fail('Dein Discord-Konto ist nicht lesbar.');
+    const name = playerName(player);
+    if (state.members[discord]?.player === name) return `${name} ist schon gewählt`;
+    if (Object.values(state.members).some((entry) => entry.player === name && entry.ok)) fail(`${name} ist schon jemandem zugeordnet. Bitte beim LC melden.`);
+    state.members[discord] = { name: stamp.by, player: name, ok: '', at: stamp.at };
+    return `möchte ${name} zugeordnet werden`;
+  },
+
+  // Eigene Liste einreichen: nur die Slots, die von der Standardliste abweichen. Leer = zurück zur Standardliste.
+  ownList(state, { spec, slots, note }, stamp, discord) {
+    const mine = memberOf(state, discord);
+    if (!mine.player) fail('Bitte zuerst deinen Charakter wählen.');
+    delete mine.reply;
+    const clean = bisSlots(slots);
+    if (!Object.keys(clean).length) {
+      delete mine.list;
+      if (mine.ok) delete state.bis.own[mine.player];
+      return `${mine.player} nutzt wieder die Standardliste`;
+    }
+    mine.list = { spec: specKey(spec), slots: clean, note: comment(note), at: stamp.at };
+    return `Eigene BiS-Liste für ${mine.player} eingereicht (${Object.keys(clean).join(', ')}): ${mine.list.note}`;
+  },
+
+  // Charakter bestätigen oder die Zuordnung mit Begründung ablehnen beziehungsweise lösen.
+  member(state, { id, ok, note }, stamp) {
+    if (ok) return `${confirmMember(state, id, stamp).player} ist ${memberOf(state, id).name} zugeordnet`;
+    const { name, player } = memberOf(state, id);
+    state.members[id] = { name, player: '', at: stamp.at, reply: comment(note) };
+    return `Zuordnung von ${name} zu ${player} aufgehoben: ${state.members[id].reply}`;
+  },
+
+  // Eigene Liste freigeben (bestätigt auch den Charakter) oder ablehnen. seen: der Stand, den das LC geprüft hat.
+  memberList(state, { id, ok, seen, note }, stamp) {
+    const member = memberOf(state, id);
+    if (!member.list || JSON.stringify(member.list) !== seen) fail('Die Liste wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal prüfen.');
+    if (ok) {
+      confirmMember(state, id, stamp);
+      state.bis.own[member.player] = { ...member.list, ok: stamp.by };
+    } else member.reply = comment(note);
+    delete member.list;
+    return `Eigene BiS-Liste von ${member.player} ${ok ? 'freigegeben' : `abgelehnt: ${member.reply}`}`;
+  },
+
+  // Eine freigegebene eigene Liste wieder entfernen.
+  bisOwn(state, { player, note }) {
+    const name = playerName(player);
+    if (!Object.hasOwn(state.bis.own, name)) fail('Diese Liste gibt es nicht mehr.');
+    delete state.bis.own[name];
+    const reply = comment(note);
+    for (const member of Object.values(state.members)) if (member.player === name && member.ok) member.reply = reply;
+    return `Eigene BiS-Liste von ${name} entfernt: ${reply}`;
+  },
+
   // Korrektur einer Vergabe, immer mit Kommentar. patch enthält nur Abweichungen vom Original.
   // Beides leer = Original wiederherstellen. Eine gelöschte Vergabe ist danach wieder da.
   award(state, { id, patch, note }, stamp) {
@@ -115,14 +200,10 @@ const OPS = {
 
   // BiS-Liste einer Spec: Variante von WoWSims und abweichende Slots. Ohne beides gilt wieder WoWSims allein.
   bisList(state, { spec, variant = '', slots = {}, note }, stamp) {
-    if (!Object.hasOwn(SPECS, spec)) fail('Unbekannte Spec.');
+    specKey(spec);
     const variants = SPECS[spec].variants.map(([id]) => id);
     if (variant && !variants.includes(variant)) fail('Unbekannte Liste.');
-    const clean = {};
-    for (const [slot, id] of Object.entries(slots)) {
-      if (!TARGETS.includes(slot) || !Number.isSafeInteger(id) || id < 0 || id > 1e7) fail('Item ist ungültig.');
-      clean[slot] = id;
-    }
+    const clean = bisSlots(slots);
     const what = `BiS-Liste ${className(SPECS[spec].class)} ${SPECS[spec].name}`;
     if (!note && !Object.keys(clean).length && (!variant || variant === variants[0])) {
       delete state.bis.lists[spec];
@@ -134,14 +215,12 @@ const OPS = {
 
   // Mainspec eines Spielers festlegen. Leer = wieder nach den Logs.
   bisPlayer(state, { player, spec, note }, stamp) {
-    const name = FIELDS.player(player);
-    if (name === '__proto__') fail('Spieler ist ungültig.');
+    const name = playerName(player);
     if (!spec) {
       delete state.bis.players[name];
       return `Mainspec von ${name} wieder automatisch`;
     }
-    if (!Object.hasOwn(SPECS, spec)) fail('Unbekannte Spec.');
-    state.bis.players[name] = { spec, note: comment(note), ...stamp };
+    state.bis.players[name] = { spec: specKey(spec), note: comment(note), ...stamp };
     return `Mainspec von ${name} ist ${SPECS[spec].name}: ${state.bis.players[name].note}`;
   },
 
@@ -153,22 +232,23 @@ const OPS = {
   },
 };
 
-// state: { loot, edits, raids }. Gibt einen neuen Stand zurück oder wirft mit verständlicher Meldung.
-export function applyOps(state, ops, stamp) {
+// state: { loot, edits, raids, bis, members }. discord: ID des Angemeldeten. Gibt einen neuen Stand zurück oder wirft mit verständlicher Meldung.
+export function applyOps(state, ops, stamp, discord = '') {
   if (!Array.isArray(ops) || !ops.length || ops.length > 300) fail('Keine oder zu viele Änderungen.');
   // loot wird nie verändert, nur ersetzt. Eine Kopie würde bei tausenden Vergaben unnötig Zeit kosten.
   const { loot, ...rest } = state;
   const next = normalize({ loot, ...structuredClone(rest) });
-  const summary = ops.map((op) => (Object.hasOwn(OPS, op?.type) ? OPS[op.type](next, op, stamp) : fail('Unbekannte Änderung.')));
+  const summary = ops.map((op) => (Object.hasOwn(OPS, op?.type) ? OPS[op.type](next, op, stamp, discord) : fail('Unbekannte Änderung.')));
   return { state: next, summary };
 }
 
-export function normalize({ loot, edits, raids, bis }) {
+export function normalize({ loot, edits, raids, bis, members }) {
   return {
     loot,
     edits: { added: edits?.added ?? {}, awards: edits?.awards ?? {} },
     raids: { teams: raids?.teams ?? [], overrides: raids?.overrides ?? {} },
-    bis: { lists: bis?.lists ?? {}, players: bis?.players ?? {} },
+    bis: { lists: bis?.lists ?? {}, players: bis?.players ?? {}, own: bis?.own ?? {} },
+    members: members ?? {},
   };
 }
 

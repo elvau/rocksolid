@@ -47,13 +47,16 @@ const specOf = (cls, log) => Object.keys(SPECS).find((key) => SPECS[key].class =
 
 // Die gültige Liste einer Spec: WoWSims in der gewählten Variante, darüber die Änderungen des LC.
 //   bis.lists: { spec: { variant, slots: { slot: itemID, 0 = leer }, note, by, at } }   nur Abweichungen
-export function listFor(spec, wowsims, bis) {
+// Mit player zusätzlich dessen freigegebene eigene Liste, sofern sie zu dieser Spec gehört.
+//   bis.own: { player: { spec, slots, note, at, ok } }   ok = wer vom LC freigegeben hat
+export function listFor(spec, wowsims, bis, player = '') {
   const { variants } = SPECS[spec];
   const change = bis?.lists?.[spec];
   const [variant = '', name = ''] = variants.find(([id]) => id === change?.variant) ?? variants[0] ?? [];
+  const own = bis?.own?.[player]?.spec === spec ? bis.own[player] : undefined;
   const base = wowsims.lists[spec]?.[variant] ?? {};
-  const slots = Object.fromEntries(Object.entries({ ...base, ...change?.slots }).filter(([, id]) => id));
-  return { spec, variant, name, base, slots, change };
+  const slots = Object.fromEntries(Object.entries({ ...base, ...change?.slots, ...own?.slots }).filter(([, id]) => id));
+  return { spec, variant, name, base, slots, change, own };
 }
 
 // Gilt eine Liste ohne ein einziges Raid-Item, ist sie bei WoWSims noch auf dem Stand vor dem Raid.
@@ -85,7 +88,7 @@ export function compare({ gear, items, wowsims, bis, awards, isToken }) {
     const player = gear.players[name];
     const loot = won.get(name) ?? [];
     const spec = mainSpec(name, player, bis);
-    const list = spec && listFor(spec, wowsims, bis);
+    const list = spec && listFor(spec, wowsims, bis, name);
     const received = loot.map((entry) => entry.itemID);
     const used = [];
     const slots = !list ? [] : TARGETS.filter((slot) => list.slots[slot]).map((slot) => {

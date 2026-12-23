@@ -38,6 +38,13 @@ input[type=text]{display:block;width:100%;min-height:44px;margin-top:4px;padding
 .zone .boss li{display:block;padding:6px 0}
 .zone .boss p{display:flex;flex-wrap:wrap;gap:2px 14px;margin:2px 0 0}
 .zone .boss p span{color:var(--c);font-weight:500}
+#mine .row{margin-top:18px}
+#requests h2{margin-top:26px}
+#requests h2:first-child{margin-top:0}
+.requests{margin:10px 0 0;padding:0;list-style:none}
+.requests>li{padding:16px 0;border-top:1px solid var(--line)}
+.requests .note{margin:4px 0}
+.requests .spec-form{border-top:0;padding-top:0}
 details{margin-top:24px}
 summary{min-height:44px;cursor:pointer;color:var(--dim)}
 @media(max-width:760px){

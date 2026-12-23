@@ -27,7 +27,7 @@ function lootRecord(entry) {
   return lootRecords.get(entry);
 }
 
-function toRecords({ loot, edits, raids, bis }) {
+function toRecords({ loot, edits, raids, bis, members }) {
   return new Map([...loot.map(lootRecord), ...[
     ...Object.entries(edits.added).map(([id, entry]) => ['added', id, entry]),
     ...Object.entries(edits.awards).map(([id, edit]) => ['award', id, edit]),
@@ -35,6 +35,8 @@ function toRecords({ loot, edits, raids, bis }) {
     ['raids', 'teams', raids.teams],
     ...Object.entries(bis.lists).map(([spec, list]) => ['bis-list', spec, list]),
     ...Object.entries(bis.players).map(([name, player]) => ['bis-player', name, player]),
+    ...Object.entries(bis.own).map(([name, list]) => ['bis-own', name, list]),
+    ...Object.entries(members).map(([id, member]) => ['member', id, member]),
   ].map(([kind, id, value]) => [`${kind}\n${id}`, [kind, id, JSON.stringify(value)]])]);
 }
 
@@ -44,7 +46,8 @@ function toState(records) {
     loot: pick('loot').map(([, entry]) => entry).sort(newestFirst),
     edits: { added: Object.fromEntries(pick('added')), awards: Object.fromEntries(pick('award')) },
     raids: { teams: pick('raids')[0]?.[1], overrides: Object.fromEntries(pick('day')) },
-    bis: { lists: Object.fromEntries(pick('bis-list')), players: Object.fromEntries(pick('bis-player')) },
+    bis: { lists: Object.fromEntries(pick('bis-list')), players: Object.fromEntries(pick('bis-player')), own: Object.fromEntries(pick('bis-own')) },
+    members: Object.fromEntries(pick('member')),
   });
 }
 
@@ -106,7 +109,7 @@ export async function change(db, ops, author, describe = (summary) => summary.jo
     const { version, records, state } = await load(db);
     let result;
     try {
-      result = applyOps(state, ops, stamp);
+      result = applyOps(state, ops, stamp, author.discord);
     } catch (error) {
       throw new Invalid(error.message);
     }

@@ -160,8 +160,8 @@ function renderInstances() {
   const block = (name, count) => h('a', { href: link(raid, name), 'aria-current': name === instance ? 'true' : null },
     name || 'Alle Raids', h('small', {}, plural(count, 'Item', 'Items')));
   $('instances').replaceChildren(
-    ...names.map((name) => block(name, all.filter((entry) => instanceName(entry) === name).length)),
-    ...(names.length > 1 ? [block('', all.length)] : []));
+    ...(names.length > 1 ? [block('', all.length)] : []),
+    ...names.map((name) => block(name, all.filter((entry) => instanceName(entry) === name).length)));
 }
 
 function renderRaids() {

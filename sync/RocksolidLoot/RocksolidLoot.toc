@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: Rocksolid Loot
-## Notes: Schreibt die RCLootCouncil-Historie in eine Datei, die Loot-Sync auf die Gildenseite hochlädt.
-## Version: 1.0.0
+## Notes: Gleicht die RCLootCouncil-Historie über Loot-Sync mit der Gildenseite ab.
+## Version: 2.0.0
 ## Dependencies: RCLootCouncil
 ## SavedVariables: RocksolidLootDB
 
+Web.lua
 RocksolidLoot.lua

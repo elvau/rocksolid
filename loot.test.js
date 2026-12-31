@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignRaids, byPlayer, instances, kindOf, merge, parse, raidDay, sortPlayers } from './loot.js';
+import { assignRaids, byPlayer, instances, kindOf, merge, parse, raidDay, sortPlayers, forAddon } from './loot.js';
 
 const award = (over) => ({
   id: '1-1', player: 'A', class: 'MAGE', date: '2026/12/20', time: '21:00:00', itemID: 1,
@@ -117,4 +117,22 @@ test('Instanzen: Raidgröße egal, aktuell wichtigste zuerst', () => {
     ...list(2, "Onyxia's Lair (40)", '2026-12-20'), ...list(1, '', '2026-12-20'),
   ]), ['Neu', "Onyxia's Lair", 'Ohne Instanz', 'Alt']);
   assert.deepEqual(instances([]), []);
+});
+
+test('Stand für das Addon: Korrekturen, Gelöschtes, Nachgetragenes, fremde Raids', () => {
+  const entry = (id, over) => ({ id, player: 'A', class: 'MAGE', date: '2026-12-20', time: '21:00', itemID: 5, item: 'Ring', response: 'Major Upgrade', instance: 'X (40)', boss: 'B', slot: 'Finger', owner: 'L', ...over });
+  const text = forAddon({
+    loot: [entry('1-0'), entry('1-1', { item: 'Bö|cff\tse\n' }), entry('1-2'), entry('1-3'), entry('1-4', { owner: 'F', player: 'Z' }), entry('1-5', { owner: 'F', player: 'Y' })],
+    edits: {
+      added: { 'm-1766000000123': entry('m-1766000000123'), 'm-1766000000124': entry('m-1766000000124', { itemID: 0 }) },
+      awards: { '1-0': { player: 'B', note: 'x' }, '1-2': { slot: 'Hals', note: 'x' }, '1-3': { hidden: true, note: 'x' } },
+    },
+    raids: { teams: [{ id: 'a', name: 'A', owners: ['L'] }], overrides: { '2026-12-20|F': 'ignore' } },
+  });
+  const [head, ...lines] = text.split('\n').map((line) => line.split('\t'));
+  assert.deepEqual(head, ['rocksolid', '1', '5']);
+  assert.ok(lines.every((line) => line.length === 12));
+  assert.deepEqual(lines.map(([id, flag, player]) => [id, flag, player]).sort(),
+    [['1-0', 'edit', 'B'], ['1-1', '', 'A'], ['1-2', '', 'A'], ['1-3', 'gone', 'A'], [`${Date.UTC(2026, 11, 20, 21) / 1000}-123`, '', 'A']].sort());
+  assert.equal(lines.find(([id]) => id === '1-1')[7], 'Böcffse');
 });

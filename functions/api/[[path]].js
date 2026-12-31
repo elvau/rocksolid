@@ -1,6 +1,7 @@
 // Server für Lootseite, LC-Bereich und Loot-Sync. Läuft als Cloudflare Pages Function, Daten liegen in D1.
 //
 //   GET  loot                      öffentlich: der aktuelle Stand
+//   GET  addon                     öffentlich: derselbe Stand für Loot-Sync und Addon, siehe forAddon
 //   POST sync                      Loot-Sync, mit eigenem Schlüssel. Kann nur Vergaben einliefern.
 //   GET  login, callback           Anmeldung über Discord, für alle auf dem Gilden-Discord
 //   GET  me                        wer angemeldet ist und ob mit LC-Rolle
@@ -11,7 +12,7 @@
 //   DB  (D1-Datenbank),  DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID,
 //   DISCORD_ROLE_ID  (mehrere mit Komma),  SESSION_SECRET
 import { FILES, OWN_OPS, normalize } from '../../council.js';
-import { merge } from '../../loot.js';
+import { forAddon, merge } from '../../loot.js';
 import { Conflict, Invalid, NotReady, change, createKey, history, listKeys, read, revokeKey, setup, useKey } from '../../store.js';
 
 const SETTINGS = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_GUILD_ID', 'DISCORD_ROLE_ID', 'SESSION_SECRET'];
@@ -218,6 +219,9 @@ export async function onRequest({ request, env }) {
   try {
     if (!env.DB) throw new HttpError(503, 'Noch nicht eingerichtet, es fehlt: DB');
     if (route === 'GET loot') return await publicLoot(request, env);
+    if (route === 'GET addon') {
+      return new Response(forAddon((await read(env.DB)).state), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
     if (route === 'POST sync') return await sync(request, env);
 
     const missing = SETTINGS.filter((name) => !env[name]);

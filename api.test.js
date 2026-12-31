@@ -335,3 +335,11 @@ test('Eigene Liste: Mitglied reicht ein, LC gibt frei, nichts Privates wird öff
   assert.deepEqual(after.bis.own.A.slots, { Kopf: 5 });
   assert.ok(!('members' in after) && !JSON.stringify(after).includes('Geheimer Name'));
 });
+
+test('Stand für das Addon ist öffentlich und ohne Kommentare', async () => {
+  const cookie = await ready();
+  await save(cookie, ops);
+  const response = await call('GET', 'addon');
+  assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(await response.text(), 'rocksolid\t1\t1\n1-0\tedit\tA\tMAGE\t2026-12-20\t21:00\t1\tDing\tBiS\t\t\tL');
+});

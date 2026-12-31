@@ -20,11 +20,12 @@ Zeilen am Tag.
 GitHub: *Settings → Pages → Deploy from a branch → `main` / `(root)`*. Die Seite liegt danach unter
 <https://elvau.github.io/rocksolid/>.
 
-## Automatischer Sync aus WoW
+## Automatischer Sync mit WoW
 
 WoW-Addons dürfen nicht ins Internet. Deshalb arbeiten zwei Teile zusammen: Das Addon `RocksolidLoot` schreibt die
-RCLootCouncil-Historie in eine Datei, `Loot-Sync` schickt sie an die Lootseite. Es genügt, wenn eine Person
-im Council das laufen hat. Mehrere gleichzeitig stören sich nicht.
+RCLootCouncil-Historie in eine Datei, `Loot-Sync` schickt sie an die Lootseite. In die andere Richtung holt `Loot-Sync` den
+Stand der Lootseite, und das Addon trägt ihn in die Historie ein. Pro Raidgruppe muss mindestens eine Person hochladen.
+Wer den gemeinsamen Stand im eigenen Addon haben will, braucht beides. Mehrere gleichzeitig stören sich nicht.
 
 **Einrichten (einmalig, Windows)**
 
@@ -47,6 +48,23 @@ GitHub löschen. Die alte Version schreibt nur noch in die Sicherung, ihr Loot e
 `/reload`, Logout und Spielende. Ausloggen reicht also auch. Wenige Sekunden später ist der Loot online.
 
 Es kommen nur neue und geänderte Einträge dazu. Entfernt wird nur, was im Addon nachträglich zu Disenchant und Ähnlichem wurde.
+
+**Von der Webseite ins Addon**
+
+`Loot-Sync` holt den Stand beim Start, nach jedem Hochladen und sonst alle zwei Minuten. Er kommt beim nächsten `/rsloot`,
+`/reload` oder Einloggen in die Historie von RCLootCouncil, der Chat meldet Änderungen:
+
+- Vergaben der anderen Raidgruppen und Nachträge des LC kommen dazu. Votes, Notizen und ersetzte Ausrüstung fehlen dort,
+  ebenso Disenchant und Ähnliches, denn das steht nicht auf der Webseite.
+- Geänderte Spieler und Antworten gelten auch im Addon, gelöschte Vergaben verschwinden. Nimmt das LC das zurück, stellt das
+  Addon den alten Eintrag wieder her. Auf der Webseite bleibt das Original die ganze Zeit erhalten.
+- Bei Vergaben mit Korrektur gewinnt die Webseite. Alles andere an eigenen Vergaben bleibt unberührt.
+
+Löschen immer auf der Webseite: Was nur im Addon gelöscht wird, kommt von dort zurück. Auf Servern ohne Gildenloot trägt das
+Addon nichts ein, solange dort niemand `/rsloot` eingibt.
+
+**Update von Version 1:** WoW beenden, `WTF/Account/<Konto>/SavedVariables/RCLootCouncil.lua` als Sicherung kopieren, den Ordner
+`RocksolidLoot` im AddOns-Ordner und `Loot-Sync.ps1` ersetzen, `Loot-Sync.cmd` neu starten, dann WoW starten.
 
 ## Raidgruppen
 
@@ -203,6 +221,7 @@ python3 -m http.server
 
 ```bash
 npm test
+lua5.1 sync/addon.test.lua   # Addon, braucht Lua
 ```
 
 Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` samt den Einstellungen von oben als `-b NAME=wert`.

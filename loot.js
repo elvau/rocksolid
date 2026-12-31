@@ -276,3 +276,22 @@ export function sortPlayers(rows, key = 'total', dir = -1) {
     return a.player.localeCompare(b.player, 'de');
   });
 }
+
+// Stand für das Addon: eine Zeile je Vergabe, Felder mit Tab getrennt. Die Kopfzeile nennt die Zahl der Zeilen,
+// damit das Addon einen unvollständigen Stand erkennt. Zweites Feld:
+//   edit = Spieler, Klasse oder Antwort vom LC geändert,  gone = vom LC gelöscht,  leer = wie im Addon des Lootmeisters
+export function forAddon({ loot, edits, raids }) {
+  const ours = new Set(assignRaids(applyEdits(loot, edits), raids).entries.map((entry) => entry.id));
+  const lines = applyEdits(loot, edits, { keepHidden: true })
+    .filter((entry) => (entry.hidden ? !entry.manual : ours.has(entry.id) && entry.itemID))
+    .map((entry) => {
+      const patch = edits.awards[entry.id] ?? {};
+      const flag = entry.hidden ? 'gone' : !entry.manual && (patch.player || patch.class || patch.response) ? 'edit' : '';
+      const time = entry.time || '20:00';
+      // RCLootCouncil sortiert nach dem Zeitstempel in der ID. Nachgetragene Vergaben haben keinen.
+      const id = entry.manual ? `${Date.parse(`${entry.date}T${time}Z`) / 1000}-${Number(entry.id.slice(-9))}` : entry.id;
+      return [id, flag, entry.player, entry.class, entry.date, time, entry.itemID, entry.item, entry.response, entry.instance, entry.boss, entry.owner]
+        .map((value) => String(value).replace(/[\p{Cc}|]/gu, '')).join('\t'); // | leitet in WoW Farben und Links ein
+    });
+  return [`rocksolid\t1\t${lines.length}`, ...lines].join('\n');
+}

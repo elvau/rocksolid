@@ -1,5 +1,5 @@
 ﻿<#
-  Schickt neue Vergaben aus dem Addon RocksolidLoot an die Lootseite.
+  Schickt neue Vergaben aus dem Addon RocksolidLoot an die Lootseite und holt den Stand der Lootseite ins Addon.
   Läuft, bis das Fenster geschlossen wird, und reagiert auf jedes /rsloot, /reload und Ausloggen.
 
   -Once        einmal abgleichen und beenden
@@ -16,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $utf8 = New-Object Text.UTF8Encoding $false
+$pull = 120 # so oft wird der Stand der Lootseite geholt, in Sekunden
 $chunk = 200 # Vergaben je Anfrage, damit der Server mit wenig Rechenzeit auskommt
 $configDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RocksolidLoot'
 $keyFile = Join-Path $configDir 'key.txt'
@@ -84,6 +85,25 @@ function Sync-Loot($path, $key) {
     }
 }
 
+# Legt den Stand der Lootseite als Web.lua in den Addon-Ordner. WoW liest die Datei beim Einloggen und bei /reload.
+# Der Text landet nur als Zeichenkette in der Datei, nie als Code.
+function Get-WebLoot($path) {
+    $game = $path
+    1..5 | ForEach-Object { $game = Split-Path $game } # <Spiel>\WTF\Account\<Konto>\SavedVariables\RocksolidLoot.lua
+    $target = Join-Path $game 'Interface\AddOns\RocksolidLoot\Web.lua'
+    if (-not (Test-Path $target)) { throw "Das Addon RocksolidLoot ist veraltet, Web.lua fehlt. Neue Version kopieren und WoW neu starten." }
+    $text = [string](Invoke-WebRequest "$Site/api/addon" -UseBasicParsing).Content
+    $lines = $text.Split("`n")
+    if ($lines[0] -ne "rocksolid`t1`t$($lines.Count - 1)") { throw 'Unerwartete Antwort der Lootseite.' }
+
+    $safe = ($text -replace "[^\P{Cc}`t`n]", '').Replace('\', '\\').Replace('"', '\"').Replace("`n", '\n')
+    $content = "-- Von Loot-Sync geschrieben, nicht von Hand aendern.`nRocksolidLootWeb = `"$safe`"`n"
+    if ([IO.File]::ReadAllText($target, $utf8) -ceq $content) { return }
+    [IO.File]::WriteAllText("$target.neu", $content, $utf8)
+    Move-Item "$target.neu" $target -Force
+    Say "Von der Webseite geholt: $($lines.Count - 1) Vergaben. Im Spiel nach dem naechsten /rsloot, /reload oder Einloggen."
+}
+
 $key = Get-Key
 if (-not $File) { $File = Find-AddonFile }
 if (-not $File -or -not (Test-Path $File)) {
@@ -93,6 +113,8 @@ Say "Datei: $File"
 
 $seen = $null
 $failed = $null
+$pullFailed = $null
+$nextPull = [DateTime]::MinValue
 while ($true) {
     try {
         $stamp = (Get-Item $File).LastWriteTimeUtc
@@ -100,6 +122,7 @@ while ($true) {
             Sync-Loot $File $key
             $seen = $stamp
             $failed = $null
+            $nextPull = [DateTime]::MinValue # was gerade hochkam, gleich mit zurückholen
         }
     } catch {
         if ($Once) { throw }
@@ -110,6 +133,16 @@ while ($true) {
             else { $_.Exception.Message }
         if ($message -ne $failed) { Say "Fehler: $message"; $failed = $message }
         Start-Sleep 50
+    }
+    if ((Get-Date) -ge $nextPull) {
+        $nextPull = (Get-Date).AddSeconds($pull)
+        try {
+            Get-WebLoot $File
+            $pullFailed = $null
+        } catch {
+            if ($Once) { throw }
+            if ($_.Exception.Message -ne $pullFailed) { $pullFailed = $_.Exception.Message; Say "Stand der Webseite nicht geholt: $pullFailed" }
+        }
     }
     if ($Once) { break }
     Start-Sleep 10

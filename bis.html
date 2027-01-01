@@ -3,24 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rocksolid BiS-Übersicht</title>
-<meta name="description" content="Wer aus der WoW-Forever-Gilde Rocksolid hat welche BiS-Items, und wer braucht noch was?">
+<title>BiS-Übersicht</title>
+<meta name="description" content="Wer hat welche BiS-Items, und wer braucht noch was?">
+<meta property="og:title" content="BiS-Übersicht">
+<meta property="og:description" content="Wer hat welche BiS-Items, und wer braucht noch was?">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="bis.css">
+<script type="module" src="page.js"></script>
 </head>
 <body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
 <header class="bar"><div class="wrap">
-  <h1>BiS-Übersicht</h1>
-  <nav class="pages" aria-label="Seiten"><a href="./">Loot</a><a href="bis.html" aria-current="page">BiS-Übersicht</a></nav>
+  <a class="brand" href="./"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path fill="#f08a24" d="M0 0h4v20H0z"/><path fill="#b47bf7" d="M7 6h4v14H7z"/><path fill="#45b4e6" d="M14 12h4v8h-4z"/></svg><span data-guild>Loot</span></a>
+  <nav class="pages" aria-label="Seiten"><a href="./">Loot</a><a href="bis.html" aria-current="page">BiS</a><a href="admin.html">Loot Council</a></nav>
   <div id="account"></div>
 </div></header>
 
-<main class="wrap">
+<main id="inhalt" class="wrap">
+  <div class="title"><h1>BiS-Übersicht</h1><p id="stand" role="status">Daten werden geladen …</p></div>
   <p class="wip"><b>Work in Progress:</b> Die BiS-Listen sind noch nicht fertig und können sich ändern.</p>
-  <p id="stand" class="note" role="status">Daten werden geladen …</p>
-  <nav id="views" class="switch" aria-label="Ansicht"><a href="#spieler">Spieler</a><a href="#items">Items</a><a href="#listen">BiS-Listen</a><a href="#meine">Meine Liste</a><a id="nav-anfragen" href="#anfragen" hidden>Anfragen</a></nav>
+  <nav id="views" class="tabs" aria-label="Ansicht"><a href="#spieler">Spieler</a><a href="#items">Items</a><a href="#listen">BiS-Listen</a><a href="#meine">Meine Liste</a><a id="nav-anfragen" href="#anfragen" hidden>Anfragen</a></nav>
 
-  <form id="filters" role="search">
+  <form id="filters" class="tools" role="search">
     <label>Raidgruppe <select id="f-raid"></select></label>
     <label>Klasse <select id="f-class"></select></label>
     <label class="grow">Suche <input id="f-text" type="search" placeholder="Spieler, Item oder Boss" autocomplete="off"></label>
@@ -38,8 +46,7 @@
 </main>
 
 <footer><div class="wrap">
-  <p>BiS-Listen und Itemdaten von <a href="https://github.com/wowsims/forever">WoWSims</a>, Ausrüstung aus <a href="https://forever.warcraftlogs.com/guild/id/837573">Warcraft Logs</a>, Item-Tooltips von <a href="https://www.wowhead.com/forever">Wowhead</a>.</p>
-  <a class="button" href="https://rocksolid-byd.pages.dev/admin.html">LC-Bereich</a>
+  <p>BiS-Listen und Itemdaten von <a href="https://github.com/wowsims/forever">WoWSims</a>, Ausrüstung aus <a id="logs" href="https://forever.warcraftlogs.com/">Warcraft Logs</a>, Item-Tooltips von <a href="https://www.wowhead.com/forever">Wowhead</a>.</p>
 </div></footer>
 
 <noscript><p class="wrap">Diese Seite braucht JavaScript.</p></noscript>

@@ -1,6 +1,7 @@
+import { WCL_GUILD } from './config.js';
 import { SPECS, TARGETS, compare, isPreRaid, listFor } from './bis.js';
 import { applyEdits, assignRaids, isToken } from './loot.js';
-import { $, CLASSES, classColor, className, day, fillSelect, groupBy, h, itemLink, plural } from './ui.js';
+import { $, CLASSES, classColor, className, day, fillSelect, groupBy, h, itemLink, plural, wowhead } from './ui.js';
 import { account, loadFile, loadRequests, loadState, restoreView, save } from './session.js';
 
 let live = true;
@@ -83,7 +84,7 @@ function renderPlayers(list) {
       render();
       [...document.querySelectorAll('.who')].find((el) => el.dataset.player === raider.name)?.focus({ preventScroll: true });
     };
-    const chips = missing.map(({ slot, id }) => h('a', { class: 'chip', href: `https://www.wowhead.com/forever/item=${id}`, target: '_blank', rel: 'noopener', tabindex: '-1' }, slot));
+    const chips = missing.map(({ slot, id }) => h('a', { class: 'chip', href: wowhead({ itemID: id }), target: '_blank', rel: 'noopener', tabindex: '-1' }, slot));
     return h('li', { class: isOpen ? 'open' : null },
       h('div', { class: 'row-raider', onclick: (event) => { if (!event.target.closest('a')) toggle(); } },
         h('button', { type: 'button', class: 'who', style: classColor(raider.class), 'aria-expanded': String(isOpen), 'data-player': raider.name },
@@ -352,6 +353,7 @@ $('spec').append(...groupBy(Object.keys(SPECS), (spec) => SPECS[spec].class).map
 $('spec').addEventListener('change', () => { location.hash = `#listen/${$('spec').value}`; });
 addEventListener('hashchange', () => { editing = false; if (state) render(); });
 
+$('logs').href = `https://forever.warcraftlogs.com/guild/id/${WCL_GUILD}`;
 restoreView();
 account('bis').then(async (member) => {
   me = member;
@@ -366,7 +368,7 @@ try {
   fillSelect('f-raid', [...state.raids.teams.map((team) => [team.id, team.name]), ['offen', teamName('')]]);
   fillSelect('f-class', Object.keys(CLASSES).map((key) => [key, className(key)]));
   const newest = Object.values(gear.players).map((player) => player.seen).sort().at(-1);
-  $('stand').textContent = `Vergleicht die Ausrüstung aus den Logs und den vergebenen Loot mit der BiS-Liste der Mainspec. Letzter Log: ${newest ? day(newest.slice(0, 10)) : 'keiner'}. Taschen und Bank stehen nicht im Log.${live ? '' : ' Live-Daten gerade nicht erreichbar, das ist die letzte Sicherung.'}`;
+  $('stand').textContent = `Ausrüstung aus den Logs und vergebener Loot im Vergleich zur BiS-Liste der Mainspec. Letzter Log: ${newest ? day(newest.slice(0, 10)) : 'keiner'}. Taschen und Bank stehen nicht im Log.${live ? '' : ' Live-Daten gerade nicht erreichbar, das ist die letzte Sicherung.'}`;
   render();
 } catch (error) {
   $('stand').textContent = `Daten konnten nicht geladen werden (${error.message})`;

@@ -3,26 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loot Council</title>
 <meta name="robots" content="noindex">
-<title>Rocksolid LC-Bereich</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="admin.css">
+<script type="module" src="page.js"></script>
 </head>
 <body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
 <header class="bar"><div class="wrap">
-  <h1>LC-Bereich</h1>
-  <span id="me"></span>
-  <a class="button" href="./">Zur Lootseite</a>
-  <a class="button" href="bis.html">BiS-Übersicht</a>
-  <button id="logout" type="button" hidden>Abmelden</button>
+  <a class="brand" href="./"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path fill="#f08a24" d="M0 0h4v20H0z"/><path fill="#b47bf7" d="M7 6h4v14H7z"/><path fill="#45b4e6" d="M14 12h4v8h-4z"/></svg><span data-guild>Loot</span></a>
+  <nav class="pages" aria-label="Seiten"><a href="./">Loot</a><a href="bis.html">BiS</a><a href="admin.html" aria-current="page">Loot Council</a></nav>
+  <div id="account"><span id="me"></span><button id="logout" type="button" hidden>Abmelden</button></div>
 </div></header>
 
-<main class="wrap">
+<main id="inhalt" class="wrap">
+  <div class="title"><h1>Loot Council</h1></div>
   <div id="gate"><p id="gate-text" role="status">Wird geladen …</p><a id="login" class="button primary" href="api/login" hidden>Mit Discord anmelden</a>
     <button id="setup" type="button" class="primary" hidden>Bestehende Daten übernehmen</button></div>
 
   <div id="app" hidden>
-    <nav id="tabs" class="switch" aria-label="Bereich">
+    <nav id="tabs" class="tabs" aria-label="Bereich">
       <a href="#vergaben">Vergaben</a><a href="#raids">Raidgruppen</a><a href="#import">Sync und Import</a><a href="#verlauf">Verlauf</a>
     </nav>
 
@@ -61,7 +65,7 @@
       <ul id="keys"></ul>
       <form id="key-form">
         <label for="key-name">Für wen oder welchen PC?</label>
-        <input id="key-name" maxlength="40" required autocomplete="off" placeholder="z. B. PC Micky">
+        <input id="key-name" maxlength="40" required autocomplete="off" placeholder="z. B. PC Raidleitung">
         <button class="primary">Schlüssel erstellen</button>
       </form>
       <div id="key-new" hidden>

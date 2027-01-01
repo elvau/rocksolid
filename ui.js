@@ -1,4 +1,4 @@
-// Gemeinsame Bausteine für Lootseite und LC-Bereich.
+// Gemeinsame Bausteine für alle Seiten. Auch der Server lädt diese Datei, also nichts beim Laden ausführen.
 
 export const KIND_LABEL = { bis: 'BiS', major: 'Major', minor: 'Minor', off: 'Offspec/PVP', other: 'Sonstige' };
 export const KIND_ORDER = Object.keys(KIND_LABEL);
@@ -27,11 +27,13 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
-export const classColor = (key) => `--c:${CLASSES[key]?.[1] ?? '#eef4ee'}`;
+export const classColor = (key) => `--c:${CLASSES[key]?.[1] ?? '#a3aca5'}`;
 export const wowhead = (entry) => `https://www.wowhead.com/forever/item=${entry.itemID}`;
 export const itemLink = (entry) =>
   entry.itemID ? h('a', { href: wowhead(entry), target: '_blank', rel: 'noopener' }, entry.item) : entry.item;
 
+const PENCIL = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l.7-3L10.7 3 13 5.3l-7.5 7.5z"/></svg>';
+export const pencil = () => document.createRange().createContextualFragment(PENCIL);
 export const pip = (kind) => h('i', { class: `pip ${kind}`, title: KIND_LABEL[kind] });
 
 export function groupBy(list, key) {

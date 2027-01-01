@@ -1,6 +1,6 @@
 import { changeBadge, createEditor } from './edit.js';
 import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, raidDay, sortPlayers } from './loot.js';
-import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, pip, plural, wowhead } from './ui.js';
+import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, pencil, pip, plural, wowhead } from './ui.js';
 import { account, loadState, restoreView, save } from './session.js';
 
 const DAYS_SHOWN = 8;
@@ -19,29 +19,18 @@ let me = null; // { name, council }, wenn angemeldet
 const open = new Set();
 
 const teamName = (id) => config.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
-// Slot-Kärtchen. Hover zeigt das Item, Klick klappt wie der Rest der Zeile die Details auf.
+
+// Slot als Link. Hover zeigt das Item, Klick klappt wie der Rest der Zeile die Details auf.
 function chip(kind, entry) {
-  const el = h('a', { class: `chip ${kind}`, href: wowhead(entry), tabindex: '-1' }, pip(kind), entry.slot);
+  const el = h('a', { class: `chip ${kind}`, href: wowhead(entry), tabindex: '-1' }, entry.slot);
   el.entry = entry;
   return el;
 }
 
 function chips(row) {
-  const sorted = row.items
-    .map((entry) => [kindOf(entry), entry])
-    .sort((a, b) => KIND_ORDER.indexOf(a[0]) - KIND_ORDER.indexOf(b[0]));
-  const box = h('div', { class: 'chips' });
-  let counted = false;
-  for (const [kind, entry] of sorted) {
-    const el = chip(kind, entry);
-    if (COUNTED.includes(kind)) counted = true;
-    else if (counted) {
-      el.classList.add('gap');
-      counted = false;
-    }
-    box.append(el);
-  }
-  return box;
+  const groups = groupBy(row.items, kindOf).sort((a, b) => KIND_ORDER.indexOf(a[0]) - KIND_ORDER.indexOf(b[0]));
+  return h('div', { class: 'chips' }, ...groups.map(([kind, items]) =>
+    h('div', { class: 'group' }, pip(kind), h('div', {}, ...items.map((entry) => chip(kind, entry))))));
 }
 
 function filtered() {
@@ -74,7 +63,7 @@ function renderPlayers(list) {
           render();
           $(`sort-${key}`).focus();
         },
-      }, label, active ? (sort.dir < 0 ? ' ▾' : ' ▴') : ''));
+      }, label));
   };
   $('players').tHead.replaceChildren(h('tr', {},
     header('player', 'Spieler'),
@@ -86,7 +75,7 @@ function renderPlayers(list) {
 
   const rows = sortPlayers(byPlayer(list), sort.key, sort.dir);
   const body = $('players').tBodies[0];
-  $('players').style.setProperty('--n', counted.length + 2);
+  $('players').style.setProperty('--n', counted.length);
   body.replaceChildren(...rows.flatMap((row) => {
     const isOpen = open.has(row.player);
     const toggle = () => {
@@ -128,7 +117,7 @@ function renderPlayers(list) {
 
 // Nur für Angemeldete mit LC-Rolle. Der Server prüft das bei jedem Speichern noch einmal.
 const editButton = (entry, label) => (me?.council && live
-  ? h('button', { type: 'button', class: 'edit', 'data-edit': entry.id, 'aria-label': `${entry.item} für ${entry.player} bearbeiten`, onclick: () => openEdit(entry) }, label) : null);
+  ? h('button', { type: 'button', class: 'edit', 'data-edit': entry.id, 'aria-label': `${entry.item} für ${entry.player} bearbeiten`, onclick: () => openEdit(entry) }, label ?? pencil()) : null);
 
 function renderDays(list) {
   const days = groupBy(list, (entry) => `${raidDay(entry)}|${entry.raid}`);
@@ -142,7 +131,7 @@ function renderDays(list) {
       h('h4', {}, boss || 'Unbekannter Boss'),
       h('ul', {}, ...drops.map((entry) => h('li', {},
         pip(kindOf(entry)), h('div', {}, itemLink(entry), ' ', h('small', {}, entry.slot), ' ', changeBadge(entry, state)),
-        h('b', { style: classColor(entry.class) }, entry.player), editButton(entry, '✎'))))))))));
+        h('b', { style: classColor(entry.class) }, entry.player), editButton(entry))))))))));
   if (!days.length) $('days').append(h('p', { class: 'empty' }, 'Kein Loot für diese Filter.'));
   $('more').hidden = shown.length === days.length;
 }
@@ -153,7 +142,7 @@ const link = (raidId, name) => `#${raidId || 'alle'}${name === names[0] ? '' : `
 
 function renderInstances() {
   const block = (name, count) => h('a', { href: link(raid, name), 'aria-current': name === instance ? 'true' : null },
-    name || 'Alle Raids', h('small', {}, plural(count, 'Item', 'Items')));
+    name || 'Alle Raids', h('small', { title: plural(count, 'Item', 'Items') }, String(count)));
   $('instances').replaceChildren(
     ...(names.length > 1 ? [block('', all.length)] : []),
     ...names.map((name) => block(name, all.filter((entry) => instanceName(entry) === name).length)));

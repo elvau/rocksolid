@@ -6,9 +6,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { SPECS, TARGETS } from '../bis.js';
+import { WCL_GUILD } from '../config.js';
 
 const WOWSIMS = 'https://raw.githubusercontent.com/wowsims/forever';
-const GUILD = 837573; // "rock solid" bei Warcraft Logs
 const KEEP_DAYS = 28; // so lange zählt ein Raidtag für die Spec
 const DAY = 86_400_000;
 
@@ -195,7 +195,7 @@ async function warcraftLogs() {
     `query (${names.map((_, i) => `$n${i}: String`).join(', ')}, $guild: Int) {
       reportData { reports(guildID: $guild, limit: 25) { ${fields} } }
       characterData { ${names.map((_, i) => `c${i}: character(name: $n${i}, serverSlug: "normal", serverRegion: "eu") { recentReports(limit: 8) { ${fields} } }`).join('\n')} }
-    }`, { guild: GUILD, ...Object.fromEntries(names.map((name, i) => [`n${i}`, name])) });
+    }`, { guild: WCL_GUILD, ...Object.fromEntries(names.map((name, i) => [`n${i}`, name])) });
   const reports = new Map([found.reportData.reports, ...Object.values(found.characterData).map((character) => character?.recentReports)]
     .flatMap((page) => page?.data ?? []).filter(({ zone, startTime }) => zone?.id >= 3001 && startTime > since)
     .map((report) => [report.code, report]));

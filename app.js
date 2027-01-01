@@ -1,7 +1,8 @@
+import { ARMORY } from './config.js';
 import { changeBadge, createEditor } from './edit.js';
 import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, raidDay, sortPlayers } from './loot.js';
-import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, pencil, pip, plural, wowhead } from './ui.js';
-import { account, loadState, restoreView, save } from './session.js';
+import { $, KIND_LABEL, KIND_ORDER, armoryUrl, classColor, className, day, fillSelect, groupBy, h, itemLink, pencil, pip, plural, wowhead } from './ui.js';
+import { account, loadFile, loadState, restoreView, save } from './session.js';
 
 const DAYS_SHOWN = 8;
 
@@ -17,12 +18,14 @@ let live = true;
 let state; // { loot, edits, raids } wie vom Server
 let me = null; // { name, council }, wenn angemeldet
 const open = new Set();
+let armory; // { Spieler: { at, race, image, gear } }, erst beim ersten Aufklappen geladen; null = nicht erreichbar
+let armoryLoading = false;
 
 const teamName = (id) => config.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
 
-// Slot als Link. Hover zeigt das Item, Klick klappt wie der Rest der Zeile die Details auf.
+// Item als Link. Hover zeigt das Item, Klick klappt wie der Rest der Zeile die Details auf.
 function chip(kind, entry) {
-  const el = h('a', { class: `chip ${kind}`, href: wowhead(entry), tabindex: '-1' }, entry.slot);
+  const el = h('a', { class: `chip ${kind}`, href: wowhead(entry), tabindex: '-1' }, entry.item);
   el.entry = entry;
   return el;
 }
@@ -31,6 +34,45 @@ function chips(row) {
   const groups = groupBy(row.items, kindOf).sort((a, b) => KIND_ORDER.indexOf(a[0]) - KIND_ORDER.indexOf(b[0]));
   return h('div', { class: 'chips' }, ...groups.map(([kind, items]) =>
     h('div', { class: 'group' }, pip(kind), h('div', {}, ...items.map((entry) => chip(kind, entry))))));
+}
+
+// Ausrüstung wie im Arsenal von Blizzard: links und rechts die Slots, dazwischen der Charakter, unten die Waffen.
+const WORN = {
+  left: ['Kopf', 'Hals', 'Schulter', 'Rücken', 'Brust', 'Handgelenk'],
+  right: ['Hände', 'Taille', 'Beine', 'Füße', 'Finger 1', 'Finger 2', 'Schmuck 1', 'Schmuck 2'],
+  weapons: ['Waffenhand', 'Schildhand', 'Distanz'],
+};
+const RENDER = 'https://render.worldofwarcraft.com';
+
+async function loadArmory() {
+  if (armory !== undefined || armoryLoading) return;
+  armoryLoading = true;
+  armory = await loadFile('armory').catch((error) => {
+    console.warn('Ausrüstung nicht erreichbar.', error);
+    return null;
+  });
+  render();
+}
+
+function gearPanel(name) {
+  loadArmory();
+  const player = armory?.[name];
+  const source = h('a', { href: armoryUrl(ARMORY, name), target: '_blank', rel: 'noopener' }, 'Arsenal von Blizzard');
+  if (!player) {
+    return h('p', { class: 'note' }, ...(armory === undefined ? ['Ausrüstung wird geladen …'] : armory ? ['Noch keine Ausrüstung aus dem ', source, '.'] : ['Ausrüstung gerade nicht erreichbar.']));
+  }
+  const piece = (slot) => {
+    const [id, item, quality, enchant] = player.gear[slot] ?? [];
+    return h('li', { title: slot }, id // das Icon ergänzt Wowhead
+      ? h('a', { class: `q${quality}`, href: wowhead({ itemID: id }), target: '_blank', rel: 'noopener', 'data-wh-icon-size': 'medium' }, item)
+      : h('span', { class: 'none' }, `${slot} leer`), enchant && h('small', {}, enchant));
+  };
+  const list = (side) => h('ul', { class: side }, ...WORN[side].map(piece));
+  return h('div', { class: 'armory', role: 'group', 'aria-label': `Ausrüstung von ${name}`, style: player.race && `--scene:url("${RENDER}/profile-backgrounds/v2/armory_bg_race_${player.race}.jpg")` },
+    list('left'),
+    player.image && h('img', { src: `${RENDER}/${player.image}-main-raw.png`, alt: '', loading: 'lazy', onerror: (event) => event.target.remove() }),
+    list('right'), list('weapons'),
+    h('p', { class: 'note' }, source, `, Stand ${day(player.at)}`));
 }
 
 function filtered() {
@@ -67,7 +109,7 @@ function renderPlayers(list) {
   };
   $('players').tHead.replaceChildren(h('tr', {},
     header('player', 'Spieler'),
-    h('th', { scope: 'col', class: 'c-pips' }, h('span', {}, 'Slots')),
+    h('th', { scope: 'col', class: 'c-pips' }, h('span', {}, 'Items')),
     header('total', 'Gesamt', 'num'),
     ...counted.map((kind) => header(kind, KIND_LABEL[kind], 'num')),
     h('th', { scope: 'col', class: 'num' }, h('span', { title: 'Zählt nicht zur Sortierung' }, 'Offspec')),
@@ -99,12 +141,12 @@ function renderPlayers(list) {
       num(row.off, 'muted'),
       h('td', { class: 'num c-last muted' }, row.last ? day(row.last) : '–'));
     if (!isOpen) return [line];
-    return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 },
-      h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
+    return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 }, h('div', { class: 'split' }, gearPanel(row.player),
+      h('div', { class: 'loot' }, h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
         pip(kindOf(entry)), h('span', { class: 'slot' }, entry.slot), h('div', {}, itemLink(entry)),
         h('span', { class: 'boss-name' }, [entry.boss, entry.response].filter(Boolean).join(' · '), ' ', changeBadge(entry, state)),
         h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' })),
-        editButton(entry, 'Bearbeiten'))))))];
+        editButton(entry, 'Bearbeiten'))))))))];
   }));
   if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: counted.length + 5 }, 'Kein Loot für diese Filter.')));
 
@@ -198,7 +240,7 @@ addEventListener('hashchange', readHash);
 document.addEventListener('pointerover', (event) => {
   const entry = window.$WowheadPower ? null : event.target.closest?.('.chip')?.entry;
   $('tip').hidden = !entry;
-  if (entry) $('tip').replaceChildren(entry.item, h('small', {}, `${entry.response} · ${day(raidDay(entry))}`));
+  if (entry) $('tip').replaceChildren(entry.item, h('small', {}, `${entry.slot} · ${entry.response} · ${day(raidDay(entry))}`));
 });
 document.addEventListener('pointermove', (event) => {
   const tip = $('tip');

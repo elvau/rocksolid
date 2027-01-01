@@ -3,7 +3,7 @@
 :root{
   --brand:#3f8f5c; /* Gildenfarbe. Kopfzeile, Links und Auswahl leiten sich daraus ab. */
 
-  color-scheme:light dark;
+  color-scheme:dark;
   --bg:light-dark(#fbfbfa,#151816);--raise:light-dark(#f1f2f0,#1e2320);--field:light-dark(#fff,#1a1e1b);
   --line:light-dark(#dcdfdb,#313833);--edge:light-dark(#8b928c,#6d766f);
   --ink:light-dark(#191d1a,#e9ece9);--dim:light-dark(#59615b,#a3aca5);
@@ -12,6 +12,7 @@
   --bad:light-dark(#b3261e,#ffb4a0);
   --bis:light-dark(#c96400,#f08a24);--major:light-dark(#8a3fdc,#b47bf7);--minor:light-dark(#1586b8,#45b4e6);
 }
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
@@ -39,6 +40,7 @@ a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
 #account{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:flex-end;margin-left:auto}
 .bar :is(button,.button){border-color:#ffffff59;background:none;color:#fff}
 .bar :is(button,.button):hover{border-color:#fff}
+.bar #theme{flex:none;width:38px;margin-left:-18px;padding:0}
 
 main{flex:1}
 .title{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding-block:28px 14px}
@@ -129,9 +131,35 @@ td.zero,td.muted{color:var(--dim)}
 .who[aria-expanded=true]::before{rotate:45deg}
 .detail td:first-child{padding:2px 10px 14px 20px;background:var(--raise)}
 .items{margin:0;padding:0;list-style:none}
-.items li{display:grid;grid-template-columns:12px 92px minmax(0,1.2fr) minmax(0,1.3fr) 70px;gap:4px 12px;align-items:baseline;padding:4px 0}
+.items li{display:grid;grid-template-columns:12px 80px minmax(0,1.2fr) minmax(0,1.3fr) 62px;gap:4px 12px;align-items:baseline;padding:4px 0}
 .items span,.items time{color:var(--dim)}
 .items time{font-variant-numeric:tabular-nums}
+/* Aufgeklappt: links die Ausrüstung wie im Arsenal, rechts der bekommene Loot */
+.split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 28px;align-items:start;padding-top:8px}
+.loot{container-type:inline-size}
+.split>.note{margin:4px 0 0}
+.armory{position:relative;display:grid;grid-template-columns:1fr 150px 1fr;gap:4px 10px;padding:14px;overflow:hidden;border-radius:6px;background:linear-gradient(#0b0f14b3,#0b0f14e6),var(--scene,none) 50% 30%/cover #12161a;color:#e9ece9;color-scheme:dark;font-size:13px;line-height:1.3;--dim:#b4bcb6;--link:#cfe3d5}
+.armory ul{margin:0;padding:0;list-style:none}
+.armory li{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:42px;padding:3px 0 3px 44px}
+.armory li::before,.armory ins{position:absolute;left:0;top:3px;width:36px;height:36px;border-radius:3px}
+.armory li::before{content:"";background:#ffffff14}
+.armory li ins{left:0;top:3px;width:36px;height:36px;margin:0;background-size:cover}
+.armory li del{display:none!important} /* Rahmen von Wowhead */
+.armory li a{font-weight:500;text-decoration:none}
+.armory li a:hover{text-decoration:underline}
+.armory li a>span{position:static!important;display:contents}
+.armory li>*{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.armory .none{color:var(--dim)}
+.armory small{color:#6ddb6d;font-size:12px}
+.armory .right li{padding:3px 44px 3px 0;text-align:right}
+.armory .right li ins,.armory .right li::before{left:auto;right:0}
+/* Das Bild ist 1600 x 1200 mit viel Rand, gezeigt wird nur der Charakter in der Mitte. */
+.armory img{grid-column:2;align-self:center;justify-self:center;width:640px;max-width:none;height:480px;margin:-60px -245px;pointer-events:none}
+.armory .left,.armory .right,.armory .weapons,.armory .note{position:relative;z-index:1;text-shadow:0 1px 2px #000}
+.armory .left{grid-column:1}
+.armory .right{grid-column:3}
+.armory .weapons{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,1fr);gap:0 12px}
+.armory .note{grid-column:1/-1;margin:4px 0 0;font-size:13px}
 .note{max-width:75ch;color:var(--dim);font-size:14px}
 .empty{padding:28px 0;color:var(--dim)}
 
@@ -150,7 +178,7 @@ td.zero,td.muted{color:var(--dim)}
 /* Hinweis auf eine LC-Änderung, zeigt den Kommentar. */
 .changed,.changed:hover{min-height:0;padding:0;border:0;border-bottom:1px dotted;border-radius:0;background:none;color:var(--link);font-size:13px;font-weight:400;line-height:1.3;white-space:nowrap;cursor:help}
 .edit{min-height:28px;padding:0 8px;font-size:13px}
-.items li:has(.edit){grid-template-columns:12px 92px minmax(0,1.2fr) minmax(0,1.3fr) 70px auto}
+.items li:has(.edit){grid-template-columns:12px 80px minmax(0,1.2fr) minmax(0,1.3fr) 62px auto}
 .boss li:has(.edit){grid-template-columns:6px minmax(0,1fr) auto 32px}
 
 footer{margin-top:56px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
@@ -176,9 +204,21 @@ button.danger{margin-left:auto;color:var(--bad)}
   .who,.edit{min-height:36px}
   label :is(select,input),textarea{font-size:16px} /* kleiner zoomt iOS beim Antippen */
 }
+@container(max-width:640px){
+  .items li,.items li:has(.edit){grid-template-columns:12px minmax(0,1fr) auto}
+  .items .edit{order:5;grid-column:2;justify-self:start}
+  .items .boss-name{order:4;grid-column:2/-1}
+  .items .slot{order:3;grid-column:2/-1;margin-bottom:-4px}
+}
+@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
   .bar .wrap{column-gap:20px;padding-top:6px}
-  .bar .pages{order:1;flex-basis:100%;gap:22px}
+  .bar .pages{order:1;flex:1 0 calc(100% - 70px);gap:22px}
+  /* Langer Name wird gekürzt statt umzubrechen. Die Fehlermeldung der Anmeldung darf umbrechen. */
+  #account:not(:has([role=status])){flex:1 1 0;flex-wrap:nowrap}
+  #account span:not([role=status]){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #account :is(button,.button){flex:none}
+  .bar #theme{order:2;width:44px;margin:0 -8px 0 0;border-color:transparent}
   .title{padding-block:20px 8px}
   h1{font-size:24px}
   #filters{flex-basis:100%}
@@ -194,11 +234,11 @@ button.danger{margin-left:auto;color:var(--bad)}
   .row-player td{align-self:center;padding:2px 0;border:0}
   .row-player .c-pips{grid-column:1/-1;order:9;padding:2px 0 6px 20px}
   .detail,.detail td{display:block}
-  .detail td:first-child{padding:4px 8px 14px 20px}
-  .items li,.items li:has(.edit){grid-template-columns:12px minmax(0,1fr) auto}
-  .items .edit{order:5;grid-column:2;justify-self:start}
-  .items .boss-name{order:4;grid-column:2/-1}
-  .items .slot{order:3;grid-column:2/-1;margin-bottom:-4px}
+  .detail td:first-child{padding:4px 8px 14px}
+  .armory{grid-template-columns:1fr 1fr;padding:10px}
+  .armory img{grid-column:1/-1;order:-1;width:480px;height:360px;margin:-62px -100px -48px}
+  .armory .right{grid-column:2}
+  .armory .weapons{grid-template-columns:1fr 1fr}
   .day{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}

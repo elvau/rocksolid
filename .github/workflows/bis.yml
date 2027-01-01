@@ -1,4 +1,4 @@
-# Holt täglich BiS-Listen (WoWSims) und getragene Ausrüstung (Warcraft Logs) nach data/.
+# Holt täglich BiS-Listen (WoWSims) und Ausrüstung (Warcraft Logs, Arsenal von Blizzard) nach data/.
 # Von Hand: Actions → BiS-Daten → Run workflow.
 name: BiS-Daten
 on:

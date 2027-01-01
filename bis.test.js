@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPECS, TARGETS, compare, isPreRaid, listFor, mainSpec } from './bis.js';
 import { applyOps, normalize } from './council.js';
-import { addReport, parseGear } from './sync/bis.mjs';
+import { addReport, parseGear, readArmory } from './sync/bis.mjs';
 
 const items = {
   1: { name: 'Krone', slot: 'Kopf', zone: 'Hyjal', raid: 1, set: 1 }, 2: { name: 'Ring', slot: 'Finger', zone: 'Hyjal', raid: 1 },
@@ -154,4 +154,27 @@ test('Unbestätigte Anfrage lässt eine fremde freigegebene Liste stehen', () =>
   const state = start();
   state.bis.own.A = { spec: 'shaman-enhancement', slots: { Kopf: 9 }, note: 'x', at: '', ok: 'LC' };
   assert.ok(act(act(state, claim, '2'), { type: 'ownList', slots: {} }, '2').bis.own.A);
+});
+
+test('Arsenal: Ausrüstung, Verzauberung und Bild aus der Seite', () => {
+  const page = (character) => `<script>var characterProfileInitialState = ${JSON.stringify({ character })};</script><script>x = {};</script>`;
+  const character = {
+    class: { enum: 'SHAMAN' }, lastUpdatedTimestamp: { iso8601: '2027-01-01T20:47:38Z' },
+    gear: {
+      head: { id: 1, name: 'Krone', quality: { type: 'EPIC' }, enchantments: [{ display_string: 'Verzaubert: Tempo +1%' }] },
+      shirt: { id: 2, name: 'Hemd', quality: { type: 'COMMON' } },
+      offhand: { id: 3, name: 'Schild', quality: { type: 'RARE' } },
+    },
+    render: {
+      background: { url: 'https://render.worldofwarcraft.com/profile-backgrounds/v2/armory_bg_race_night_elf.jpg' },
+      foreground: { url: 'https://render.worldofwarcraft.com/forever-eu/character/1/2/3-main-raw.png' },
+    },
+  };
+  assert.deepEqual(readArmory(page(character), 'SHAMAN'), {
+    at: '2027-01-01', race: 'night_elf', image: 'forever-eu/character/1/2/3',
+    gear: { Kopf: [1, 'Krone', 4, 'Tempo +1%'], Schildhand: [3, 'Schild', 3] },
+  });
+  assert.throws(() => readArmory(page(character), 'DRUID'), /Klasse/); // gleicher Name, anderer Charakter
+  assert.equal(readArmory(page({ ...character, render: { foreground: { url: 'https://anderswo.example/x.png' } } }), 'SHAMAN').image, '');
+  assert.throws(() => readArmory('<html>Wartung</html>', 'SHAMAN'), /nicht lesbar/);
 });

@@ -109,7 +109,8 @@ vergeben ist. Tier-Token zählen für das Setteil im selben Slot. Taschen und Ba
 
 **Woher die Daten kommen:** Die GitHub Action *BiS-Daten* holt jede Nacht die BiS-Listen aus
 [WoWSims](https://github.com/wowsims/forever) (`data/wowsims.json`, `data/items.json`) und Ausrüstung und Spec aus
-[Warcraft Logs](https://forever.warcraftlogs.com) (`data/gear.json`). Lässt sich eine Quelle nicht vollständig lesen, bleibt
+[Warcraft Logs](https://forever.warcraftlogs.com) (`data/gear.json`). Die Ausrüstung, die die Lootseite beim Aufklappen eines
+Spielers zeigt, kommt aus Blizzards Arsenal (`data/armory.json`), Bilder und Icons direkt von Blizzard und Wowhead. Lässt sich eine Quelle nicht vollständig lesen, bleibt
 ihr alter Stand, und GitHub schickt eine Mail.
 
 **Was das LC ändert**, liegt getrennt darüber in der Datenbank. Ein Update von WoWSims überschreibt es nicht, alle nicht
@@ -204,7 +205,7 @@ Jede Gilde betreibt ihre eigene Kopie mit eigener Datenbank und eigenem Discord-
 1. Repo kopieren (*Use this template* oder Fork) und in `config.js` Gildenname, Adresse, Repo und Warcraft-Logs-Nummer eintragen.
    Die Farbe der Seite ist `--brand` oben in `style.css`.
 2. Daten leeren: `data/loot.json` und `data/edits.json`, `data/raids.json`, `data/bis.json` mit `[]` beziehungsweise dreimal `{}`
-   füllen, `data/gear.json` mit `{"players": {}}`. Bei einem Fork bleibt der alte Stand in der Git-Historie sichtbar.
+   füllen, auch `data/armory.json`, und `data/gear.json` mit `{"players": {}}`. Bei einem Fork bleibt der alte Stand in der Git-Historie sichtbar.
 3. In `.github/workflows/*.yml` steht das Repo in der Zeile `if:`, in `sync/Loot-Sync.ps1` die Adresse bei `$Site`.
 4. Weiter mit [LC-Bereich einrichten](#einrichten-einmalig). Nach der Anmeldung im LC-Bereich zuerst die Raidgruppen anlegen.
 

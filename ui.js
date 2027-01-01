@@ -29,6 +29,7 @@ export function h(tag, props = {}, ...children) {
 
 export const classColor = (key) => `--c:${CLASSES[key]?.[1] ?? '#a3aca5'}`;
 export const wowhead = (entry) => `https://www.wowhead.com/forever/item=${entry.itemID}`;
+export const armoryUrl = (base, name) => `${base}${encodeURIComponent(name.toLowerCase().replaceAll(' ', '-'))}`;
 export const itemLink = (entry) =>
   entry.itemID ? h('a', { href: wowhead(entry), target: '_blank', rel: 'noopener' }, entry.item) : entry.item;
 

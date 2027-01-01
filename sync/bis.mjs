@@ -1,12 +1,14 @@
-// Holt die Grundlagen der BiS-Übersicht und schreibt sie nach data/. Läuft jede Nacht als GitHub Action.
+// Holt BiS-Listen und Ausrüstung und schreibt sie nach data/. Läuft jede Nacht als GitHub Action.
 //   wowsims.json  BiS-Listen je Spec aus WoWSims Forever (MIT-Lizenz, https://github.com/wowsims/forever)
 //   items.json    Name, Slot und Herkunft der Items, ebenfalls aus WoWSims
 //   gear.json     getragene Items und gespielte Specs unserer Raider aus Warcraft Logs
+//   armory.json   aktuelle Ausrüstung und Charakterbild aus Blizzards Arsenal
 // Lässt sich etwas nicht vollständig lesen, bleibt die bisherige Datei stehen.
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { SPECS, TARGETS } from '../bis.js';
-import { WCL_GUILD } from '../config.js';
+import { armoryUrl } from '../ui.js';
+import { ARMORY, WCL_GUILD } from '../config.js';
 
 const WOWSIMS = 'https://raw.githubusercontent.com/wowsims/forever';
 const KEEP_DAYS = 28; // so lange zählt ein Raidtag für die Spec
@@ -244,12 +246,71 @@ async function warcraftLogs() {
   return gear;
 }
 
+// ---- Arsenal ----
+
+const WORN = { head: 'Kopf', neck: 'Hals', shoulder: 'Schulter', back: 'Rücken', chest: 'Brust', wrist: 'Handgelenk', hand: 'Hände',
+  waist: 'Taille', leg: 'Beine', foot: 'Füße', leftFinger: 'Finger 1', rightFinger: 'Finger 2', leftTrinket: 'Schmuck 1',
+  rightTrinket: 'Schmuck 2', weapon: 'Waffenhand', offhand: 'Schildhand', ranged: 'Distanz' };
+const QUALITY = ['POOR', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'];
+
+// Die Seite eines Charakters enthält alle Angaben als JSON.
+//   { at, race, image, gear: { slot: [itemID, Name, Qualität, Verzauberung] } }
+export function readArmory(html, cls) {
+  const json = /var characterProfileInitialState = (\{.*?\});?\s*<\/script>/s.exec(html)?.[1];
+  if (!json) throw new Error('Seite nicht lesbar');
+  const { character } = JSON.parse(json);
+  if (character.class.enum !== cls) throw new Error(`Klasse ${character.class.enum} statt ${cls}`);
+  const gear = Object.entries(WORN).filter(([key]) => character.gear[key]).map(([key, slot]) => {
+    const { id, name, quality, enchantments = [] } = character.gear[key];
+    const enchant = enchantments.map((entry) => entry.display_string.replace(/^Verzaubert: /, '')).join(', ');
+    return [slot, [id, name, Math.max(0, QUALITY.indexOf(quality.type)), ...(enchant ? [enchant] : [])]];
+  });
+  return {
+    at: character.lastUpdatedTimestamp.iso8601.slice(0, 10),
+    race: /armory_bg_race_([a-z_]+)\.jpg$/.exec(character.render?.background?.url)?.[1] ?? '',
+    image: /\/([a-z-]+\/character\/\d+\/\d+\/\d+)-main-raw\.png$/.exec(character.render?.foreground?.url)?.[1] ?? '',
+    gear: Object.fromEntries(gear),
+  };
+}
+
+// Je Nacht eine Seite pro Spieler der Lootliste, höchstens vier gleichzeitig. Blizzard braucht einige Sekunden je Seite.
+async function blizzard() {
+  const classes = new Map((await readData('loot', [])).map((entry) => [entry.player, entry.class]));
+  const before = await readData('armory', {});
+  const players = {};
+  const failed = [];
+  let read = 0;
+  const queue = [...classes];
+  const worker = async () => {
+    while (queue.length) {
+      const [name, cls] = queue.shift();
+      try {
+        const response = await fetch(armoryUrl(ARMORY, name), { signal: AbortSignal.timeout(30_000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        players[name] = readArmory(await response.text(), cls);
+        read++;
+      } catch (error) {
+        failed.push(`${name} (${error.message})`);
+        if (before[name]) players[name] = before[name];
+        if (!read && failed.length >= 5) queue.length = 0; // Sperrt Blizzard den Abruf, nicht weiter anklopfen.
+      }
+    }
+  };
+  await Promise.all([1, 2, 3, 4].map(worker));
+  if (classes.size && !read) throw new Error(`Arsenal: ${failed.join(', ')}`);
+  await writeFile(file('armory'), rows(byKey(players)));
+  console.log(`Arsenal: ${read} von ${classes.size} Spielern.`);
+  // Einzelne fehlen immer wieder, etwa nach einer Umbenennung.
+  if (failed.length) console.log(`::warning::Arsenal, nicht gelesen: ${failed.join(', ')}`);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  // Beide Quellen unabhängig: Fällt eine aus, kommt die andere trotzdem an, und die Action meldet den Fehler.
+  // Alle Quellen unabhängig: Fällt eine aus, kommen die anderen trotzdem an, und die Action meldet den Fehler.
   const errors = [];
   let gear = await readData('gear', { players: {} });
   try { gear = await warcraftLogs(); } catch (error) { errors.push(error); }
   try { errors.push(...await wowsims(Object.values(gear.players).flatMap((player) => player.items))); } catch (error) { errors.push(error); }
+  try { await blizzard(); } catch (error) { errors.push(error); }
   for (const error of errors) console.log(`::error::${error.message}`);
   process.exitCode = errors.length ? 1 : 0;
 }

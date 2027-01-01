@@ -1,6 +1,7 @@
+import { ARMORY } from './config.js';
 import { changeBadge, createEditor } from './edit.js';
 import { COUNTED, SLOTS, applyEdits, assignRaids, byPlayer, instanceName, instances, kindOf, raidDay, sortPlayers } from './loot.js';
-import { $, KIND_LABEL, KIND_ORDER, classColor, className, day, fillSelect, groupBy, h, itemLink, pencil, pip, plural, wowhead } from './ui.js';
+import { $, KIND_LABEL, KIND_ORDER, armoryUrl, classColor, className, day, fillSelect, groupBy, h, itemLink, pencil, pip, plural, wowhead } from './ui.js';
 import { account, loadFile, loadState, restoreView, save } from './session.js';
 
 const DAYS_SHOWN = 8;
@@ -17,7 +18,7 @@ let live = true;
 let state; // { loot, edits, raids } wie vom Server
 let me = null; // { name, council }, wenn angemeldet
 const open = new Set();
-let armory; // { gear, items }, erst beim ersten Aufklappen geladen; null = nicht erreichbar
+let armory; // { Spieler: { at, race, image, gear } }, erst beim ersten Aufklappen geladen; null = nicht erreichbar
 let armoryLoading = false;
 
 const teamName = (id) => config.teams.find((team) => team.id === id)?.name ?? 'Nicht zugeordnet';
@@ -35,41 +36,43 @@ function chips(row) {
     h('div', { class: 'group' }, pip(kind), h('div', {}, ...items.map((entry) => chip(kind, entry))))));
 }
 
-// Ausrüstung wie im Arsenal von Blizzard: zwei Spalten, darunter die Waffen. Stand ist der letzte Log.
+// Ausrüstung wie im Arsenal von Blizzard: links und rechts die Slots, dazwischen der Charakter, unten die Waffen.
 const WORN = {
   left: ['Kopf', 'Hals', 'Schulter', 'Rücken', 'Brust', 'Handgelenk'],
   right: ['Hände', 'Taille', 'Beine', 'Füße', 'Finger 1', 'Finger 2', 'Schmuck 1', 'Schmuck 2'],
   weapons: ['Waffenhand', 'Schildhand', 'Distanz'],
 };
+const RENDER = 'https://render.worldofwarcraft.com';
 
 async function loadArmory() {
   if (armory !== undefined || armoryLoading) return;
   armoryLoading = true;
-  try {
-    const [gear, items] = await Promise.all(['gear', 'items'].map(loadFile));
-    armory = { gear: gear.players, items };
-  } catch (error) {
+  armory = await loadFile('armory').catch((error) => {
     console.warn('Ausrüstung nicht erreichbar.', error);
-    armory = null;
-  }
+    return null;
+  });
   render();
 }
 
 function gearPanel(name) {
   loadArmory();
-  const player = armory?.gear[name];
-  if (!player?.seen) return h('p', { class: 'note' }, armory === undefined ? 'Ausrüstung wird geladen …' : armory ? 'In den Logs noch nicht dabei, deshalb keine Ausrüstung.' : 'Ausrüstung gerade nicht erreichbar.');
+  const player = armory?.[name];
+  const source = h('a', { href: armoryUrl(ARMORY, name), target: '_blank', rel: 'noopener' }, 'Arsenal von Blizzard');
+  if (!player) {
+    return h('p', { class: 'note' }, ...(armory === undefined ? ['Ausrüstung wird geladen …'] : armory ? ['Noch keine Ausrüstung aus dem ', source, '.'] : ['Ausrüstung gerade nicht erreichbar.']));
+  }
   const piece = (slot) => {
-    const id = player.worn[slot];
-    const item = armory.items[id];
-    return h('li', { class: id ? null : 'none' }, id
-      // Icon und fehlende Namen ergänzt Wowhead.
-      ? h('a', { class: `q${item?.q ?? 1}`, href: wowhead({ itemID: id }), target: '_blank', rel: 'noopener', 'data-wh-icon-size': 'medium', 'data-wh-rename-link': item ? null : 'true' }, item?.name ?? `Item ${id}`)
-      : h('span', {}, 'leer'), h('small', {}, slot));
+    const [id, item, quality, enchant] = player.gear[slot] ?? [];
+    return h('li', { title: slot }, id // das Icon ergänzt Wowhead
+      ? h('a', { class: `q${quality}`, href: wowhead({ itemID: id }), target: '_blank', rel: 'noopener', 'data-wh-icon-size': 'medium' }, item)
+      : h('span', { class: 'none' }, `${slot} leer`), enchant && h('small', {}, enchant));
   };
-  return h('section', { class: 'armory', 'aria-label': `Ausrüstung von ${name}` },
-    ...Object.entries(WORN).map(([side, slots]) => h('ul', { class: side }, ...slots.map(piece))),
-    h('p', { class: 'note' }, `Getragen im letzten Log am ${day(player.seen.slice(0, 10))}.`));
+  const list = (side) => h('ul', { class: side }, ...WORN[side].map(piece));
+  return h('div', { class: 'armory', role: 'group', 'aria-label': `Ausrüstung von ${name}`, style: player.race && `--scene:url("${RENDER}/profile-backgrounds/v2/armory_bg_race_${player.race}.jpg")` },
+    list('left'),
+    player.image && h('img', { src: `${RENDER}/${player.image}-main-raw.png`, alt: '', loading: 'lazy', onerror: (event) => event.target.remove() }),
+    list('right'), list('weapons'),
+    h('p', { class: 'note' }, source, `, Stand ${day(player.at)}`));
 }
 
 function filtered() {
@@ -139,11 +142,11 @@ function renderPlayers(list) {
       h('td', { class: 'num c-last muted' }, row.last ? day(row.last) : '–'));
     if (!isOpen) return [line];
     return [line, h('tr', { class: 'detail' }, h('td', { colspan: counted.length + 5 }, h('div', { class: 'split' }, gearPanel(row.player),
-      h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
+      h('div', { class: 'loot' }, h('ul', { class: 'items' }, ...row.items.map((entry) => h('li', {},
         pip(kindOf(entry)), h('span', { class: 'slot' }, entry.slot), h('div', {}, itemLink(entry)),
         h('span', { class: 'boss-name' }, [entry.boss, entry.response].filter(Boolean).join(' · '), ' ', changeBadge(entry, state)),
         h('time', { datetime: raidDay(entry) }, day(raidDay(entry), { day: '2-digit', month: '2-digit', year: '2-digit' })),
-        editButton(entry, 'Bearbeiten')))))))];
+        editButton(entry, 'Bearbeiten'))))))))];
   }));
   if (!rows.length) body.append(h('tr', {}, h('td', { class: 'empty', colspan: counted.length + 5 }, 'Kein Loot für diese Filter.')));
 

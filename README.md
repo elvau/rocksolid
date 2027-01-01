@@ -243,4 +243,4 @@ Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` sa
 dem Server. `edit.js` ist der Bearbeiten-Dialog für Lootseite und LC-Bereich. `sync/backup.mjs` schreibt die Sicherung.
 `bis.js` vergleicht Ausrüstung und Listen, `bis-page.js` zeigt das an, `sync/bis.mjs` holt die Daten dafür. `session.js` lädt den
 Stand und regelt die Anmeldung für beide Seiten. `page.js` setzt den Gildennamen aus `config.js` ein. Alle Farben stehen oben in
-`style.css`, hell und dunkel folgen der Einstellung des Geräts.
+`style.css`, dunkel ist Standard, hell schaltet `theme.js` um.

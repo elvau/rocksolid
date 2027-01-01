@@ -3,7 +3,7 @@
 :root{
   --brand:#3f8f5c; /* Gildenfarbe. Kopfzeile, Links und Auswahl leiten sich daraus ab. */
 
-  color-scheme:light dark;
+  color-scheme:dark;
   --bg:light-dark(#fbfbfa,#151816);--raise:light-dark(#f1f2f0,#1e2320);--field:light-dark(#fff,#1a1e1b);
   --line:light-dark(#dcdfdb,#313833);--edge:light-dark(#8b928c,#6d766f);
   --ink:light-dark(#191d1a,#e9ece9);--dim:light-dark(#59615b,#a3aca5);
@@ -12,6 +12,7 @@
   --bad:light-dark(#b3261e,#ffb4a0);
   --bis:light-dark(#c96400,#f08a24);--major:light-dark(#8a3fdc,#b47bf7);--minor:light-dark(#1586b8,#45b4e6);
 }
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
@@ -39,6 +40,7 @@ a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
 #account{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:flex-end;margin-left:auto}
 .bar :is(button,.button){border-color:#ffffff59;background:none;color:#fff}
 .bar :is(button,.button):hover{border-color:#fff}
+.bar #theme{flex:none;width:38px;margin-left:-18px;padding:0}
 
 main{flex:1}
 .title{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding-block:28px 14px}
@@ -178,7 +180,12 @@ button.danger{margin-left:auto;color:var(--bad)}
 }
 @media(max-width:760px){
   .bar .wrap{column-gap:20px;padding-top:6px}
-  .bar .pages{order:1;flex-basis:100%;gap:22px}
+  .bar .pages{order:1;flex:1 0 calc(100% - 70px);gap:22px}
+  /* Langer Name wird gekürzt statt umzubrechen. Die Fehlermeldung der Anmeldung darf umbrechen. */
+  #account:not(:has([role=status])){flex:1 1 0;flex-wrap:nowrap}
+  #account span:not([role=status]){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #account :is(button,.button){flex:none}
+  .bar #theme{order:2;width:44px;margin:0 -8px 0 0;border-color:transparent}
   .title{padding-block:20px 8px}
   h1{font-size:24px}
   #filters{flex-basis:100%}

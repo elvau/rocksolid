@@ -5,7 +5,7 @@ export const TARGETS = ['Kopf', 'Hals', 'Schulter', 'Rücken', 'Brust', 'Handgel
   'Finger 1', 'Finger 2', 'Schmuck 1', 'Schmuck 2', 'Waffenhand', 'Schildhand', 'Distanz'];
 
 // Je Spec die Listen bei WoWSims: [Kürzel, Name, Datei unter ui/specs]. Die erste gilt, bis das LC eine andere wählt.
-// Ohne Liste (Heiler) füllt das LC sie selbst. Zieht WoWSims eine Datei um, meldet das die Action "BiS-Daten".
+// Ohne Liste (Heiler) füllt das LC sie selbst. Zieht WoWSims eine Datei um, meldet das die Action "BiS-Daten", und die Liste bleibt auf dem letzten Stand.
 const HUNTER = [
   ['turret', 'Turret', 'hunter/dps/gear_sets/bis_turret.gear.siml'],
   ['weave', 'Weave', 'hunter/dps/gear_sets/bis_weave.gear.siml'],
@@ -14,7 +14,7 @@ const HUNTER = [
 const spec = (cls, log, name, ...variants) => ({ class: cls, log, name, variants });
 export const SPECS = {
   'druid-balance': spec('DRUID', 'Balance', 'Gleichgewicht', ['bis', 'BiS', 'druid/balance/defaults.siml']),
-  'druid-feral': spec('DRUID', 'Feral', 'Wildheit', ['cat', 'Katze', 'druid/feralcat/gear_sets/cat.gear.siml'], ['hybrid', 'Hybrid', 'druid/feralcat/gear_sets/hybrid.gear.siml']),
+  'druid-feral': spec('DRUID', 'Feral', 'Wildheit', ['phase1', 'Phase 1', 'druid/feralcat/gear_sets/phase_1.gear.siml'], ['cat', 'Pre-Raid', 'druid/feralcat/gear_sets/cat.gear.siml']),
   'druid-guardian': spec('DRUID', 'Guardian', 'Wächter', ['bear', 'Bär', 'druid/feralbear/gear_sets/bear.gear.siml'], ['hybrid', 'Hybrid', 'druid/feralbear/gear_sets/hybrid.gear.siml']),
   'druid-restoration': spec('DRUID', 'Restoration', 'Wiederherstellung'),
   'hunter-beastmastery': spec('HUNTER', 'BeastMastery', 'Tierherrschaft', ...HUNTER),
@@ -24,7 +24,7 @@ export const SPECS = {
   'mage-fire': spec('MAGE', 'Fire', 'Feuer', ['bis', 'BiS', 'mage/dps/gear_sets/raidFire.gear.json']),
   'mage-frost': spec('MAGE', 'Frost', 'Frost', ['bis', 'BiS', 'mage/dps/gear_sets/raidFrost.gear.json']),
   'paladin-holy': spec('PALADIN', 'Holy', 'Heilig'),
-  'paladin-protection': spec('PALADIN', 'Protection', 'Schutz', ['balanced', 'Ausgewogen', 'paladin/protection/gear_sets/balanced_bis.gear.siml'], ['offensive', 'Offensiv', 'paladin/protection/gear_sets/offensive_bis.gear.siml']),
+  'paladin-protection': spec('PALADIN', 'Protection', 'Schutz', ['balanced', 'Ausgewogen', 'paladin/protection/gear_sets/balanced_bis.gear.siml'], ['offensive', 'Offensiv, Pre-Raid', 'paladin/protection/gear_sets/offensive_prebis.gear.siml']),
   'paladin-retribution': spec('PALADIN', 'Retribution', 'Vergeltung', ['bis', 'BiS', 'paladin/retribution/gear_sets/p1_unsealed_wrath.gear.siml']),
   'priest-discipline': spec('PRIEST', 'Discipline', 'Disziplin'),
   'priest-holy': spec('PRIEST', 'Holy', 'Heilig'),

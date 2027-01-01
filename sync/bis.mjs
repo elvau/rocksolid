@@ -74,22 +74,28 @@ function describeItem(item, zones, npcs) {
   };
 }
 
+// Gibt die Fehler einzelner Listen zurück. Für sie bleibt der bisherige Stand, alle anderen werden erneuert.
 async function wowsims(worn) {
   const { sha, date } = await version();
   const raw = async (path) => (await get(`${WOWSIMS}/${sha}/${path}`)).text();
   const [db, names] = (await Promise.all([raw('assets/database/db.json'), raw('sim/siml/names.json')])).map((text) => JSON.parse(text));
   const items = new Map(db.items.map((item) => [item.id, item]));
 
-  const lists = Object.fromEntries((await Promise.all(Object.entries(SPECS).filter(([, { variants }]) => variants.length)
-    .map(async ([spec, { variants }]) => [spec, Object.fromEntries(await Promise.all(variants.map(async ([id, , path]) => {
-      const slots = parseGear(await raw(`ui/specs/${path}`), names.items);
-      const count = Object.keys(slots).length;
-      const unknown = Object.values(slots).filter((item) => !items.has(item));
-      if (count < 14 || unknown.length) throw new Error(`${path}: ${count} Slots, unbekannt: ${unknown.join(', ') || 'keine'}`);
-      return [id, slots];
-    })))]))));
-
   const before = await readData('wowsims', { lists: {}, changes: [] });
+  const errors = [];
+  const lists = Object.fromEntries((await Promise.all(Object.entries(SPECS).filter(([, { variants }]) => variants.length)
+    .map(async ([spec, { variants }]) => [spec, Object.fromEntries((await Promise.all(variants.map(async ([id, , path]) => {
+      try {
+        const slots = parseGear(await raw(`ui/specs/${path}`), names.items);
+        const count = Object.keys(slots).length;
+        const unknown = Object.values(slots).filter((item) => !items.has(item));
+        if (count < 14 || unknown.length) throw new Error(`${count} Slots, unbekannt: ${unknown.join(', ') || 'keine'}`);
+        return [id, slots];
+      } catch (error) {
+        errors.push(new Error(`WoWSims ${path}: ${error.message}`));
+        return [id, before.lists[spec]?.[id]];
+      }
+    }))).filter(([, slots]) => slots))]))));
   const today = new Date().toISOString().slice(0, 10);
   const changes = Object.entries(lists).flatMap(([spec, variants]) => Object.entries(variants).flatMap(([id, slots]) => {
     const old = before.lists[spec]?.[id];
@@ -108,6 +114,7 @@ async function wowsims(worn) {
   }
   await writeFile(file('items'), rows(described));
   console.log(`WoWSims ${sha.slice(0, 7)}: ${Object.keys(lists).length} Specs, ${wanted.length} Items, ${changes.length} Änderungen.`);
+  return errors;
 }
 
 // Ein fester Stand für alle Dateien, sonst passen Listen und Itemnamen mitten in einem Update nicht zusammen.
@@ -242,7 +249,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const errors = [];
   let gear = await readData('gear', { players: {} });
   try { gear = await warcraftLogs(); } catch (error) { errors.push(error); }
-  try { await wowsims(Object.values(gear.players).flatMap((player) => player.items)); } catch (error) { errors.push(error); }
+  try { errors.push(...await wowsims(Object.values(gear.players).flatMap((player) => player.items))); } catch (error) { errors.push(error); }
   for (const error of errors) console.log(`::error::${error.message}`);
   process.exitCode = errors.length ? 1 : 0;
 }

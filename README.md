@@ -92,7 +92,7 @@ sonst steht dort „Sonstiges“.
 ## Anmelden und direkt bearbeiten
 
 Oben auf der Lootseite kann sich jeder vom Gilden-Discord anmelden. Mit der LC-Rolle erscheint an jeder Vergabe
-**Bearbeiten**, in der aufgeklappten Spielerzeile und unter *Loot nach Raidtag*. Gespeichert wird sofort. Ohne die Rolle
+**Bearbeiten**, in der aufgeklappten Spielerzeile und unter *Raidtage*. Gespeichert wird sofort. Ohne die Rolle
 ändert die Anmeldung an der Ansicht nichts. Bei GitHub Pages führt der Knopf auf die Cloudflare-Adresse, nur dort gibt es eine Anmeldung.
 
 Jede Korrektur und jeder Nachtrag braucht einen Kommentar. Er steht an der Vergabe hinter „vom LC angepasst“ und
@@ -151,8 +151,8 @@ Die Lootseite gibt es dort ebenfalls, die Adresse bei GitHub bleibt gültig.
 1. **Cloudflare-Projekt:** [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) →
    *Create application* → ganz unten *Continue to Pages* (oder *Get started*) → *Import an existing Git repository* →
    `rocksolid` → *Begin setup*. Branch `main`, *Build command* `exit 0`, *Build output directory* `/`. Wichtig ist
-   **Pages**, nicht Worker. Ergebnis ist eine Adresse wie `https://<projekt>.pages.dev`. Ändert sie sich, muss sie
-   in `index.html` und `admin.js` angepasst werden.
+   **Pages**, nicht Worker. Ergebnis ist eine Adresse wie `https://<projekt>.pages.dev`. Sie steht
+   als `SERVER` in `config.js`.
 2. **Discord-App:** [discord.com/developers/applications](https://discord.com/developers/applications) →
    *New Application*. Unter *OAuth2* die *Client ID* und das *Client Secret* holen und als Redirect
    `https://<projekt>.pages.dev/api/callback` eintragen. Ein Bot ist nicht nötig.
@@ -197,6 +197,19 @@ Nur nötig, wenn der Sync nicht läuft: im Spiel `/rc history` öffnen, Exportfo
 im LC-Bereich unter **Import** einfügen. Der Import ergänzt den Bestand anhand der Vergabe-ID. Doppelte Einträge
 entstehen nicht, und ältere Raids bleiben erhalten, auch wenn die Historie im Addon gelöscht wurde.
 
+## Für eine andere Gilde aufsetzen
+
+Jede Gilde betreibt ihre eigene Kopie mit eigener Datenbank und eigenem Discord-Zugang.
+
+1. Repo kopieren (*Use this template* oder Fork) und in `config.js` Gildenname, Adresse, Repo und Warcraft-Logs-Nummer eintragen.
+   Die Farbe der Seite ist `--brand` oben in `style.css`.
+2. Daten leeren: `data/loot.json` und `data/edits.json`, `data/raids.json`, `data/bis.json` mit `[]` beziehungsweise dreimal `{}`
+   füllen, `data/gear.json` mit `{"players": {}}`. Bei einem Fork bleibt der alte Stand in der Git-Historie sichtbar.
+3. In `.github/workflows/*.yml` steht das Repo in der Zeile `if:`, in `sync/Loot-Sync.ps1` die Adresse bei `$Site`.
+4. Weiter mit [LC-Bereich einrichten](#einrichten-einmalig). Nach der Anmeldung im LC-Bereich zuerst die Raidgruppen anlegen.
+
+Das Addon heißt überall `RocksolidLoot`. Der Name taucht auf der Webseite nicht auf.
+
 ## Was wie zählt
 
 | Antwort im Addon | Anzeige | Zählt für Gesamt und Sortierung |
@@ -229,4 +242,5 @@ Mit LC-Bereich und lokaler Datenbank: `npx wrangler pages dev . --d1 DB=test` sa
 `functions/api/[[path]].js` ist der Server, `store.js` die Datenbank, `council.js` prüft Änderungen im Browser und auf
 dem Server. `edit.js` ist der Bearbeiten-Dialog für Lootseite und LC-Bereich. `sync/backup.mjs` schreibt die Sicherung.
 `bis.js` vergleicht Ausrüstung und Listen, `bis-page.js` zeigt das an, `sync/bis.mjs` holt die Daten dafür. `session.js` lädt den
-Stand und regelt die Anmeldung für beide Seiten.
+Stand und regelt die Anmeldung für beide Seiten. `page.js` setzt den Gildennamen aus `config.js` ein. Alle Farben stehen oben in
+`style.css`, hell und dunkel folgen der Einstellung des Geräts.

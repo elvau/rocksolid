@@ -1,12 +1,14 @@
 // Verbindung zum Server, gemeinsam für Lootseite und BiS-Übersicht: Daten laden, Anmeldung, Speichern.
+import { REPO, SERVER as SITE } from './config.js';
+import { normalize } from './council.js';
 import { merge, parse } from './loot.js';
 import { $, h, load } from './ui.js';
 
 // Live-Stand vom Server. Antwortet er nicht, gilt die tägliche Sicherung im Repo. GitHub Pages holt sie direkt aus
 // dem Repo, weil die Sicherung dort keine neue Veröffentlichung auslöst.
 const ON_GITHUB = location.hostname.endsWith('.github.io');
-const SERVER = ON_GITHUB ? 'https://rocksolid-byd.pages.dev/' : '';
-const DATA = ON_GITHUB ? 'https://raw.githubusercontent.com/elvau/rocksolid/main/data/' : 'data/';
+const SERVER = ON_GITHUB ? `${SITE}/` : '';
+const DATA = ON_GITHUB ? `https://raw.githubusercontent.com/${REPO}/main/data/` : 'data/';
 
 export const loadFile = async (name) => JSON.parse(await load(`${DATA}${name}.json`));
 
@@ -21,7 +23,7 @@ export async function loadState() {
     console.warn('Live-Daten nicht erreichbar, nehme die Sicherung.', error);
     const [loot, edits, raids, bis] = await Promise.all([load(`${DATA}loot.json`), ...['edits', 'raids', 'bis'].map(loadFile)]);
     // merge() räumt auch dann auf, wenn jemand den rohen Export als loot.json hochlädt.
-    return { live: false, state: { loot: merge([], parse(loot)).entries, edits, raids, bis } };
+    return { live: false, state: normalize({ loot: merge([], parse(loot)).entries, edits, raids, bis }) };
   }
 }
 

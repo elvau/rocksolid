@@ -1,9 +1,10 @@
 // Holt den öffentlichen Stand von der Lootseite und schreibt ihn nach data/*.json.
 // Bricht lieber ab, als eine gute Sicherung mit einem leeren oder geschrumpften Stand zu überschreiben.
 import { readFile, writeFile } from 'node:fs/promises';
+import { SERVER } from '../config.js';
 import { FILES } from '../council.js';
 
-const SITE = process.env.SITE ?? 'https://rocksolid-byd.pages.dev';
+const SITE = process.env.SITE ?? SERVER;
 const file = (name) => new URL(`../${FILES[name][0]}`, import.meta.url);
 
 const response = await fetch(`${SITE}/api/loot`, { signal: AbortSignal.timeout(30_000) });
